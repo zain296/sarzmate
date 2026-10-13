@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app/theme/app_theme.dart';
-
+import 'dev/responsive_preview.dart';
 void main() {
   runApp(const SarzMateApp());
 }
@@ -27,7 +27,10 @@ class _SarzMateAppState extends State<SarzMateApp> {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _mode,
-      home: TypePreview(isDark: _mode == ThemeMode.dark, onToggle: _toggle),
+      home: ResponsivePreview(
+        isDark: _mode == ThemeMode.dark,
+        onToggle: _toggle,
+      ),
     );
   }
 }
