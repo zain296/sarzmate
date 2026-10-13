@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'app/shell/app_shell.dart';
 import 'app/theme/app_theme.dart';
 import 'app/theme/theme_controller.dart';
-
+import 'features/auth/login_screen.dart';
 void main() {
   runApp(const SarzMateApp());
 }
@@ -20,7 +20,7 @@ class SarzMateApp extends StatelessWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: mode,
-        home: const AppShell(),
+        home: const LoginScreen(),
       ),
     );
   }

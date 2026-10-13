@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../responsive/size_class.dart';
 import '../theme/theme_controller.dart';
+import 'app_top_bar.dart';
 
 class _TabInfo {
   final String label;
@@ -26,27 +28,66 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
 
+  // Lets Flutter move the content between layouts (rotate, resize) without
+  // throwing away what is inside it.
+  final _contentKey = GlobalKey();
+
+  void _select(int i) => setState(() => _index = i);
+
   @override
   Widget build(BuildContext context) {
     final outline = Theme.of(context).colorScheme.outline;
+    final wide = context.isWide;
+
+    final content = Column(
+      key: _contentKey,
+      children: [
+        const AppTopBar(),
+        Expanded(
+          child: IndexedStack(
+            index: _index,
+            children: [
+              for (final tab in _tabs) _PlaceholderTab(title: tab.label),
+            ],
+          ),
+        ),
+      ],
+    );
 
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(
-          index: _index,
+        child: wide
+            ? Row(
           children: [
-            for (final tab in _tabs) _PlaceholderTab(title: tab.label),
+            NavigationRail(
+              selectedIndex: _index,
+              onDestinationSelected: _select,
+              destinations: [
+                for (final tab in _tabs)
+                  NavigationRailDestination(
+                    icon: Icon(tab.icon),
+                    selectedIcon: Icon(tab.selectedIcon),
+                    label: Text(tab.label),
+                  ),
+              ],
+            ),
+            VerticalDivider(width: 1, color: outline),
+            Expanded(child: content),
           ],
-        ),
+        )
+            : content,
       ),
-      bottomNavigationBar: DecoratedBox(
+      // On wide screens the rail replaces the bottom bar.
+      bottomNavigationBar: wide
+          ? null
+          : DecoratedBox(
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: outline)),
         ),
         child: NavigationBar(
           selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
+          onDestinationSelected: _select,
           destinations: [
             for (final tab in _tabs)
               NavigationDestination(

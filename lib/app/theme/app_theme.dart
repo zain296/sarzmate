@@ -56,6 +56,12 @@ class AppTheme {
         .merge(base.textTheme)
         .merge(AppText.styles(muted: muted));
 
+    TextStyle navLabel(bool selected) => GoogleFonts.plusJakartaSans(
+      fontSize: 10,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      color: selected ? scheme.primary : muted,
+    );
+
     return base.copyWith(
       textTheme: _withFont(withSizes, GoogleFonts.plusJakartaSans),
       navigationBarTheme: NavigationBarThemeData(
@@ -64,14 +70,9 @@ class AppTheme {
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: Colors.transparent, // the design has no pill
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return GoogleFonts.plusJakartaSans(
-            fontSize: 10,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? scheme.primary : muted,
-          );
-        }),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+              (states) => navLabel(states.contains(WidgetState.selected)),
+        ),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
@@ -79,6 +80,16 @@ class AppTheme {
             color: selected ? scheme.primary : muted,
           );
         }),
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: scheme.surface,
+        useIndicator: false,
+        minWidth: 76,
+        labelType: NavigationRailLabelType.all,
+        selectedIconTheme: IconThemeData(size: 22, color: scheme.primary),
+        unselectedIconTheme: IconThemeData(size: 22, color: muted),
+        selectedLabelTextStyle: navLabel(true),
+        unselectedLabelTextStyle: navLabel(false),
       ),
     );
   }
