@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'app_colors.dart';
+import 'app_text.dart';
+
+class AppTheme {
+  AppTheme._();
+
+  static ThemeData get light => _build(
+    const ColorScheme(
+      brightness: Brightness.light,
+      primary: AppColors.lightPrimary,
+      onPrimary: Colors.white,
+      secondary: AppColors.lightSelected,
+      onSecondary: Colors.white,
+      error: AppColors.lossRed,
+      onError: Colors.white,
+      surface: AppColors.lightSurface,
+      onSurface: AppColors.lightText,
+      outline: AppColors.lightBorder,
+    ),
+    AppColors.lightBackground,
+  );
+
+  static ThemeData get dark => _build(
+    const ColorScheme(
+      brightness: Brightness.dark,
+      primary: AppColors.darkPrimary,
+      onPrimary: AppColors.darkBackground,
+      secondary: AppColors.darkPrimary,
+      onSecondary: AppColors.darkBackground,
+      error: AppColors.lossRed,
+      onError: Colors.white,
+      surface: AppColors.darkSurface,
+      onSurface: AppColors.darkText,
+      outline: AppColors.darkBorder,
+    ),
+    AppColors.darkBackground,
+  );
+
+  /// Builds a theme from a color scheme. The font is chosen here, once.
+  static ThemeData _build(ColorScheme scheme, Color background) {
+    final base = ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: background,
+    );
+    final muted = scheme.brightness == Brightness.light
+        ? AppColors.lightTextMuted
+        : AppColors.darkTextMuted;
+    // Flutter's defaults first, then your colors, then the SarzMate scale.
+    final withSizes = Typography.material2021()
+        .englishLike
+        .merge(base.textTheme)
+        .merge(AppText.styles(muted: muted));
+    return base.copyWith(
+      textTheme: _withFont(withSizes, GoogleFonts.plusJakartaSans),
+    );
+  }
+
+  /// Applies one font to every text style, one by one.
+  static TextTheme _withFont(
+      TextTheme theme,
+      TextStyle Function({TextStyle? textStyle}) font,
+      ) {
+    TextStyle? apply(TextStyle? style) =>
+        style == null ? null : font(textStyle: style);
+
+    return theme.copyWith(
+      displayLarge: apply(theme.displayLarge),
+      displayMedium: apply(theme.displayMedium),
+      displaySmall: apply(theme.displaySmall),
+      headlineLarge: apply(theme.headlineLarge),
+      headlineMedium: apply(theme.headlineMedium),
+      headlineSmall: apply(theme.headlineSmall),
+      titleLarge: apply(theme.titleLarge),
+      titleMedium: apply(theme.titleMedium),
+      titleSmall: apply(theme.titleSmall),
+      bodyLarge: apply(theme.bodyLarge),
+      bodyMedium: apply(theme.bodyMedium),
+      bodySmall: apply(theme.bodySmall),
+      labelLarge: apply(theme.labelLarge),
+      labelMedium: apply(theme.labelMedium),
+      labelSmall: apply(theme.labelSmall),
+    );
+  }
+}
