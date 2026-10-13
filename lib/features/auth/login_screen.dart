@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/responsive/content_width.dart';
 import '../../app/widgets/sarz_logo.dart';
+import 'package:sarzmate/app/widgets/login_form.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -58,6 +59,8 @@ class LoginScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: text.bodySmall,
                 ),
+                const SizedBox(height: 24),
+                const LoginForm(),
               ],
             ),
           ),
