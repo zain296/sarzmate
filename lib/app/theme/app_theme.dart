@@ -45,16 +45,41 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
     );
+
     final muted = scheme.brightness == Brightness.light
         ? AppColors.lightTextMuted
         : AppColors.darkTextMuted;
+
     // Flutter's defaults first, then your colors, then the SarzMate scale.
     final withSizes = Typography.material2021()
         .englishLike
         .merge(base.textTheme)
         .merge(AppText.styles(muted: muted));
+
     return base.copyWith(
       textTheme: _withFont(withSizes, GoogleFonts.plusJakartaSans),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 64,
+        elevation: 0,
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: Colors.transparent, // the design has no pill
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return GoogleFonts.plusJakartaSans(
+            fontSize: 10,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? scheme.primary : muted,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 22,
+            color: selected ? scheme.primary : muted,
+          );
+        }),
+      ),
     );
   }
 
