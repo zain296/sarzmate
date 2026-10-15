@@ -6,9 +6,11 @@ class AuthField extends StatelessWidget {
   final String hint;
   final bool obscure;
   final Widget? suffix;
+  final String? errorText;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
 
   const AuthField({
     super.key,
@@ -16,9 +18,11 @@ class AuthField extends StatelessWidget {
     required this.hint,
     this.obscure = false,
     this.suffix,
+    this.errorText,
     this.keyboardType,
     this.textInputAction,
     this.onSubmitted,
+    this.onChanged,
   });
 
   @override
@@ -37,11 +41,14 @@ class AuthField extends StatelessWidget {
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       onSubmitted: onSubmitted,
+      onChanged: onChanged,
       autocorrect: false,
       style: text.bodyMedium,
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: text.bodySmall?.color, fontSize: 12),
+        errorText: errorText,
+        errorStyle: text.bodySmall?.copyWith(color: scheme.error),
         filled: true,
         fillColor: scheme.surface,
         suffixIcon: suffix,
@@ -49,6 +56,8 @@ class AuthField extends StatelessWidget {
         const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         enabledBorder: border(scheme.outline),
         focusedBorder: border(scheme.primary),
+        errorBorder: border(scheme.error),
+        focusedErrorBorder: border(scheme.error),
       ),
     );
   }

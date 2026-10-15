@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/responsive/content_width.dart';
 import '../../app/shell/app_shell.dart';
+import 'package:sarzmate/features/auth/validators.dart';
 import 'auth_field.dart';
 
 class CreateAccountScreen extends StatefulWidget {
@@ -17,6 +18,11 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   final _confirm = TextEditingController();
   bool _hidePassword = true;
   bool _agreed = false;
+  bool _loading = false;
+  String? _nameError;
+  String? _emailError;
+  String? _passwordError;
+  String? _confirmError;
 
   @override
   void dispose() {
@@ -27,8 +33,31 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     super.dispose();
   }
 
-  // Fake signup for Part 1: opens the app and clears the auth screens.
-  void _createAccount() {
+  // Fake signup for Part 1.
+  Future<void> _createAccount() async {
+    if (_loading) return;
+
+    final nameError = validateName(_name.text);
+    final emailError = validateEmail(_email.text);
+    final passwordError = validatePassword(_password.text);
+    final confirmError = validateConfirm(_password.text, _confirm.text);
+    setState(() {
+      _nameError = nameError;
+      _emailError = emailError;
+      _passwordError = passwordError;
+      _confirmError = confirmError;
+    });
+    if (nameError != null ||
+        emailError != null ||
+        passwordError != null ||
+        confirmError != null) {
+      return;
+    }
+
+    setState(() => _loading = true);
+    await Future.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const AppShell()),
           (route) => false,
@@ -83,33 +112,56 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 AuthField(
                   controller: _name,
                   hint: 'Full name',
+                  errorText: _nameError,
                   textInputAction: TextInputAction.next,
+                  onChanged: (_) {
+                    if (_nameError != null) setState(() => _nameError = null);
+                  },
                 ),
                 const SizedBox(height: 12),
                 AuthField(
                   controller: _email,
                   hint: 'Email address',
+                  errorText: _emailError,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
+                  onChanged: (_) {
+                    if (_emailError != null) {
+                      setState(() => _emailError = null);
+                    }
+                  },
                 ),
                 const SizedBox(height: 12),
                 AuthField(
                   controller: _password,
                   hint: 'Password',
+                  errorText: _passwordError,
                   obscure: _hidePassword,
                   suffix: eye,
                   textInputAction: TextInputAction.next,
+                  onChanged: (_) {
+                    if (_passwordError != null) {
+                      setState(() => _passwordError = null);
+                    }
+                  },
                 ),
                 const SizedBox(height: 12),
                 AuthField(
                   controller: _confirm,
                   hint: 'Confirm password',
+                  errorText: _confirmError,
                   obscure: _hidePassword,
                   textInputAction: TextInputAction.done,
+                  onSubmitted: (_) {
+                    if (_agreed) _createAccount();
+                  },
+                  onChanged: (_) {
+                    if (_confirmError != null) {
+                      setState(() => _confirmError = null);
+                    }
+                  },
                 ),
                 const SizedBox(height: 12),
-
-                // Terms checkbox
                 InkWell(
                   borderRadius: BorderRadius.circular(8),
                   onTap: () => setState(() => _agreed = !_agreed),
@@ -132,9 +184,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 FilledButton(
-                  // null onPressed = disabled until the box is ticked
                   onPressed: _agreed ? _createAccount : null,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
@@ -142,12 +192,20 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: Text('Create account',
+                  child: _loading
+                      ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: scheme.onPrimary,
+                    ),
+                  )
+                      : Text('Create account',
                       style: text.labelLarge
                           ?.copyWith(color: scheme.onPrimary)),
                 ),
                 const SizedBox(height: 16),
-
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [

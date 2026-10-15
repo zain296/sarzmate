@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../app/shell/app_shell.dart';
 import 'create_account_screen.dart';
-
+import 'package:sarzmate/features/auth/validators.dart';
+import 'auth_field.dart';
+import 'package:sarzmate/features//auth/forgot_password_screen.dart';
 
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key});
@@ -14,6 +16,10 @@ class _LoginFormState extends State<LoginForm> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _hidePassword = true;
+  bool _loading = false;
+  String? _emailError;
+  String? _passwordError;
+  String? _formError; // problem with the whole sign-in, not one field
 
   @override
   void dispose() {
@@ -22,36 +28,42 @@ class _LoginFormState extends State<LoginForm> {
     super.dispose();
   }
 
-  // Fake sign-in for Part 1: any input opens the app.
-  void _signIn() {
+  void _openApp() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const AppShell()),
     );
   }
 
+  // Fake sign-in for Part 1. Test rule: the password "wrong123" fails.
+  Future<void> _signIn() async {
+    if (_loading) return;
+
+    final emailError = validateEmail(_email.text);
+    final passwordError = validatePassword(_password.text);
+    setState(() {
+      _emailError = emailError;
+      _passwordError = passwordError;
+      _formError = null;
+    });
+    if (emailError != null || passwordError != null) return;
+
+    setState(() => _loading = true);
+    await Future.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return; // the screen may have closed while we waited
+
+    if (_password.text == 'wrong123') {
+      setState(() {
+        _loading = false;
+        _formError = 'Incorrect email or password.';
+      });
+      return;
+    }
+    _openApp();
+  }
+
   void _openCreateAccount() {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const CreateAccountScreen()),
-    );
-  }
-
-  InputDecoration _decoration(String hint, {Widget? suffix}) {
-    final scheme = Theme.of(context).colorScheme;
-    final muted = Theme.of(context).textTheme.bodySmall?.color;
-    OutlineInputBorder border(Color c) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: c),
-    );
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: muted, fontSize: 12),
-      filled: true,
-      fillColor: scheme.surface,
-      suffixIcon: suffix,
-      contentPadding:
-      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      enabledBorder: border(scheme.outline),
-      focusedBorder: border(scheme.primary),
     );
   }
 
@@ -63,9 +75,8 @@ class _LoginFormState extends State<LoginForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Google button (fake for now)
         OutlinedButton(
-          onPressed: _signIn,
+          onPressed: _loading ? null : _openApp, // fake Google sign-in
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
             backgroundColor: scheme.surface,
@@ -78,7 +89,6 @@ class _LoginFormState extends State<LoginForm> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Placeholder for the Google "G" logo.
               Text('G',
                   style: text.titleLarge?.copyWith(
                     color: const Color(0xFF4285F4),
@@ -91,8 +101,6 @@ class _LoginFormState extends State<LoginForm> {
           ),
         ),
         const SizedBox(height: 18),
-
-        // Divider with text
         Row(
           children: [
             Expanded(child: Divider(color: scheme.outline)),
@@ -105,71 +113,114 @@ class _LoginFormState extends State<LoginForm> {
         ),
         const SizedBox(height: 18),
 
-        // Email
-        TextField(
+        AuthField(
           controller: _email,
+          hint: 'Email address',
+          errorText: _emailError,
           keyboardType: TextInputType.emailAddress,
-          autocorrect: false,
           textInputAction: TextInputAction.next,
-          style: text.bodyMedium,
-          decoration: _decoration('Email address'),
+          onChanged: (_) {
+            if (_emailError != null || _formError != null) {
+              setState(() {
+                _emailError = null;
+                _formError = null;
+              });
+            }
+          },
         ),
         const SizedBox(height: 12),
-
-        // Password with show/hide eye
-        TextField(
+        AuthField(
           controller: _password,
-          obscureText: _hidePassword,
+          hint: 'Password',
+          errorText: _passwordError,
+          obscure: _hidePassword,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _signIn(),
-          style: text.bodyMedium,
-          decoration: _decoration(
-            'Password',
-            suffix: IconButton(
-              icon: Icon(
-                _hidePassword
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-                size: 18,
-              ),
-              onPressed: () =>
-                  setState(() => _hidePassword = !_hidePassword),
+          onChanged: (_) {
+            if (_passwordError != null || _formError != null) {
+              setState(() {
+                _passwordError = null;
+                _formError = null;
+              });
+            }
+          },
+          suffix: IconButton(
+            icon: Icon(
+              _hidePassword
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              size: 18,
             ),
+            onPressed: () => setState(() => _hidePassword = !_hidePassword),
           ),
         ),
+
+        // Whole-form error banner
+        if (_formError != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.error.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: scheme.error.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.error_outline, size: 16, color: scheme.error),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(_formError!,
+                      style: text.bodySmall?.copyWith(color: scheme.error)),
+                ),
+              ],
+            ),
+          ),
+        ],
 
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
-            onPressed: () {}, // Forgot password screen comes later
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+            ),
             child: Text('Forgot password?',
                 style: text.labelMedium?.copyWith(color: scheme.primary)),
           ),
         ),
         const SizedBox(height: 4),
 
-        // Sign in
         FilledButton(
-          onPressed: _signIn,
+          onPressed: _signIn, // _signIn ignores taps while loading
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
           ),
-          child: Row(
+          child: _loading
+              ? SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: scheme.onPrimary,
+            ),
+          )
+              : Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text('Sign in',
-                  style: text.labelLarge?.copyWith(color: scheme.onPrimary)),
+                  style: text.labelLarge
+                      ?.copyWith(color: scheme.onPrimary)),
               const SizedBox(width: 8),
-              Icon(Icons.arrow_forward, size: 16, color: scheme.onPrimary),
+              Icon(Icons.arrow_forward,
+                  size: 16, color: scheme.onPrimary),
             ],
           ),
         ),
         const SizedBox(height: 16),
 
-        // Signup link
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -184,7 +235,19 @@ class _LoginFormState extends State<LoginForm> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+
+        // Guest entry: works with no internet
+        TextButton(
+          onPressed: _loading ? null : _openApp,
+          child: Text('Continue without account',
+              style: text.labelMedium?.copyWith(color: scheme.onSurface)),
+        ),
+        Text(
+          'Guest mode works offline. Online play and rating need an account.',
+          textAlign: TextAlign.center,
+          style: text.bodySmall?.copyWith(fontSize: 9),
+        ),
+        const SizedBox(height: 12),
         Text(
           'By continuing, you agree to our Terms and Privacy Policy.',
           textAlign: TextAlign.center,
