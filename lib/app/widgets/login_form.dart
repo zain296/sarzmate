@@ -80,9 +80,13 @@ class _LoginFormState extends State<LoginForm> {
             children: [
               // Placeholder for the Google "G" logo.
               Text('G',
-                  style: text.titleLarge?.copyWith(color: scheme.primary)),
+                  style: text.titleLarge?.copyWith(
+                    color: const Color(0xFF4285F4),
+                    fontWeight: FontWeight.w800,
+                  )),
               const SizedBox(width: 10),
-              Text('Continue with Google', style: text.labelLarge),
+              Text('Continue with Google',
+                  style: text.labelLarge?.copyWith(color: scheme.onSurface)),
             ],
           ),
         ),
@@ -156,9 +160,10 @@ class _LoginFormState extends State<LoginForm> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('Sign in', style: text.labelLarge),
+              Text('Sign in',
+                  style: text.labelLarge?.copyWith(color: scheme.onPrimary)),
               const SizedBox(width: 8),
-              const Icon(Icons.arrow_forward, size: 16),
+              Icon(Icons.arrow_forward, size: 16, color: scheme.onPrimary),
             ],
           ),
         ),
