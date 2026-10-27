@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../responsive/size_class.dart';
 import '../theme/theme_controller.dart';
 import 'app_top_bar.dart';
+import '../../features/home/home_screen.dart';
+
 
 class _TabInfo {
   final String label;
@@ -9,6 +11,7 @@ class _TabInfo {
   final IconData selectedIcon;
   const _TabInfo(this.label, this.icon, this.selectedIcon);
 }
+
 
 const _tabs = [
   _TabInfo('Home', Icons.home_outlined, Icons.home),
@@ -47,7 +50,9 @@ class _AppShellState extends State<AppShell> {
           child: IndexedStack(
             index: _index,
             children: [
-              for (final tab in _tabs) _PlaceholderTab(title: tab.label),
+              const HomeScreen(), // tab 0
+              for (final tab in _tabs.skip(1))
+                _PlaceholderTab(title: tab.label),
             ],
           ),
         ),

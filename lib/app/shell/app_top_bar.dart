@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/sarz_logo.dart';
 
-/// The bar at the top of every main tab: logo, name, avatar.
 class AppTopBar extends StatelessWidget {
   const AppTopBar({super.key});
 
@@ -35,7 +34,7 @@ class AppTopBar extends StatelessWidget {
           ),
           const Spacer(),
           _Avatar(
-            initials: 'DI', // placeholder: later it comes from the signed-in user
+            initials: 'ZS', // placeholder: later it comes from the signed-in user
             color: scheme.primary,
             textColor: scheme.onPrimary,
           ),

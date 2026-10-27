@@ -1,4 +1,4 @@
-/// Each function returns an error message, or null when the value is fine.
+
 String? validateEmail(String value) {
   final v = value.trim();
   if (v.isEmpty) return 'Enter your email address';

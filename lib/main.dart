@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'app/shell/app_shell.dart';
 import 'app/theme/app_theme.dart';
 import 'app/theme/theme_controller.dart';
 import 'features/auth/login_screen.dart';
