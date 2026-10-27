@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import '../responsive/size_class.dart';
-import '../theme/theme_controller.dart';
-import 'app_top_bar.dart';
-import '../../features/home/home_screen.dart';
-
+import 'package:sarzmate/app/responsive/size_class.dart';
+import 'package:sarzmate/app/shell/app_top_bar.dart';
+import 'package:sarzmate/features/clock/clock_tab.dart';
+import 'package:sarzmate/features/history/history_screen.dart';
+import 'package:sarzmate/features/home/home_screen.dart';
+import 'package:sarzmate/features/profile/profile_screen.dart';
+import 'package:sarzmate/features/puzzles/puzzles_screen.dart';
 
 class _TabInfo {
   final String label;
@@ -11,7 +13,6 @@ class _TabInfo {
   final IconData selectedIcon;
   const _TabInfo(this.label, this.icon, this.selectedIcon);
 }
-
 
 const _tabs = [
   _TabInfo('Home', Icons.home_outlined, Icons.home),
@@ -31,8 +32,8 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
 
-  // Lets Flutter move the content between layouts (rotate, resize) without
-  // throwing away what is inside it.
+  // Lets Flutter move the content between phone and wide layouts
+  // (rotate, resize) without throwing away what is inside it.
   final _contentKey = GlobalKey();
 
   void _select(int i) => setState(() => _index = i);
@@ -47,12 +48,16 @@ class _AppShellState extends State<AppShell> {
       children: [
         const AppTopBar(),
         Expanded(
+          // IndexedStack keeps every tab alive, so a running chess clock
+          // keeps running while you look at another tab.
           child: IndexedStack(
             index: _index,
-            children: [
-              const HomeScreen(), // tab 0
-              for (final tab in _tabs.skip(1))
-                _PlaceholderTab(title: tab.label),
+            children: const [
+              HomeScreen(),
+              PuzzlesScreen(),
+              ClockTab(),
+              HistoryScreen(),
+              ProfileScreen(),
             ],
           ),
         ),
@@ -83,7 +88,6 @@ class _AppShellState extends State<AppShell> {
         )
             : content,
       ),
-      // On wide screens the rail replaces the bottom bar.
       bottomNavigationBar: wide
           ? null
           : DecoratedBox(
@@ -102,36 +106,6 @@ class _AppShellState extends State<AppShell> {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Temporary stand-in until each real screen is built.
-class _PlaceholderTab extends StatelessWidget {
-  final String title;
-  const _PlaceholderTab({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: 280,
-            child: ValueListenableBuilder<ThemeMode>(
-              valueListenable: ThemeController.mode,
-              builder: (context, mode, _) => SwitchListTile(
-                title: const Text('Dark mode (temporary)'),
-                value: mode == ThemeMode.dark,
-                onChanged: ThemeController.setDark,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

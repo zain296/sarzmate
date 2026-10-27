@@ -25,4 +25,10 @@ class AppColors {
   static const lossRed = Color(0xFFB3382C); // approximate
   static const boardLight = Color(0xFFEEE5CE);
   static const boardDark = Color(0xFF789785);
+  // Game screen panel colors (same in both themes)
+  static const gamePanel = Color(0xFF0F392D);
+  static const gameCard = Color(0xFF1D4539);
+  static const gameCardDark = Color(0xFF0D3328);
+  static const clockBlackSide = Color(0xFF57615B);
+  static const clockWhiteSide = Color(0xFFFDFCF7);
 }

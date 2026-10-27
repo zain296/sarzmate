@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'app/theme/app_theme.dart';
-import 'app/theme/theme_controller.dart';
-import 'features/auth/login_screen.dart';
+import 'package:sarzmate/app/theme/app_theme.dart';
+import 'package:sarzmate/app/theme/theme_controller.dart';
+import 'package:sarzmate/features/splash/splash_screen.dart';
+
 void main() {
   runApp(const SarzMateApp());
 }
@@ -11,6 +12,7 @@ class SarzMateApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuilds the whole app only when the theme mode changes.
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: ThemeController.mode,
       builder: (context, mode, _) => MaterialApp(
@@ -19,7 +21,7 @@ class SarzMateApp extends StatelessWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: mode,
-        home: const LoginScreen(),
+        home: const SplashScreen(),
       ),
     );
   }
