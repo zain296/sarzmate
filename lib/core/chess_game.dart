@@ -1,13 +1,12 @@
 import 'dart:math';
-
 import 'package:chess/chess.dart' show Chess;
 import 'package:flutter/foundation.dart';
 
-// One chess game. Screens listen to it and redraw when it changes.
+/// One chess game. Screens listen to it and redraw when it changes.
 class ChessGame extends ChangeNotifier {
   ChessGame({String? fen, this.humanSide, this.botPlays = false})
-    : _startFen = fen,
-      _chess = _create(fen);
+      : _startFen = fen,
+        _chess = _create(fen);
 
   static Chess _create(String? fen) =>
       fen == null ? Chess() : Chess.fromFEN(fen);
@@ -29,6 +28,9 @@ class ChessGame extends ChangeNotifier {
   final List<String> sans = [];
   bool flipped = false;
   String? result;
+
+  /// True while paused: nobody can move.
+  bool locked = false;
 
   /// Called after the person makes a move (puzzles use it to check answers).
   void Function(String uci)? onHumanMove;
@@ -78,7 +80,10 @@ class ChessGame extends ChangeNotifier {
   /// Can the person pick up this piece right now?
   bool canMovePiece(String piece) {
     final isWhitePiece = piece == piece.toUpperCase();
-    return !isOver && _isMine(turn) && isWhitePiece == (turn == 'w');
+    return !isOver &&
+        !locked &&
+        _isMine(turn) &&
+        isWhitePiece == (turn == 'w');
   }
 
   /// Pieces taken so far. Key 'w' = pieces captured BY white, 'b' = BY black.
@@ -129,7 +134,7 @@ class ChessGame extends ChangeNotifier {
 
   /// The user tapped a square.
   void tapSquare(String square) {
-    if (isOver) return;
+    if (isOver || locked) return;
 
     if (selected != null && targets.contains(square)) {
       _playHuman(selected!, square);
@@ -143,7 +148,7 @@ class ChessGame extends ChangeNotifier {
     selected = null;
     targets = [];
 
-    if (!isOver && _isMine(turn)) {
+    if (!isOver && !locked && _isMine(turn)) {
       final moves = _legalMovesFrom(square);
 
       if (moves.isNotEmpty) {
@@ -157,7 +162,7 @@ class ChessGame extends ChangeNotifier {
 
   /// The user dragged a piece and dropped it on [to].
   void dropMove(String from, String to) {
-    if (isOver || !_isMine(turn)) return;
+    if (isOver || locked || !_isMine(turn)) return;
 
     final legal = _legalMovesFrom(from).any((m) => m['to'] == to);
 
@@ -172,6 +177,14 @@ class ChessGame extends ChangeNotifier {
 
   void flip() {
     flipped = !flipped;
+    notifyListeners();
+  }
+
+  /// Pause (true) or resume (false) the game.
+  void setLocked(bool value) {
+    locked = value;
+    selected = null;
+    targets = [];
     notifyListeners();
   }
 
@@ -193,6 +206,7 @@ class ChessGame extends ChangeNotifier {
     lastFrom = null;
     lastTo = null;
     result = null;
+    locked = false;
 
     notifyListeners();
   }
@@ -290,9 +304,9 @@ class ChessGame extends ChangeNotifier {
     Future.delayed(const Duration(milliseconds: 700), () {
       _botThinking = false;
 
-      if (_disposed || isOver || _isMine(turn)) return;
+      // Stay still while paused; resume() below kicks the bot again.
+      if (_disposed || isOver || locked || _isMine(turn)) return;
 
-      // Generate legal moves for the whole board.
       final list = _chess.moves({'verbose': true});
 
       if (list.isEmpty) return;

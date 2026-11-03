@@ -5,9 +5,15 @@ import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/core/game_clock.dart';
 
 class ClockRunView extends StatefulWidget {
-  const ClockRunView({super.key, required this.config, required this.onExit});
+  const ClockRunView({
+    super.key,
+    required this.config,
+    required this.onExit,
+    required this.active,
+  });
   final ClockConfig config;
   final VoidCallback onExit; // go back to the setup view
+  final bool active;// go back to the setup view
 
   @override
   State<ClockRunView> createState() => _ClockRunViewState();
@@ -30,6 +36,15 @@ class _ClockRunViewState extends State<ClockRunView> {
       incrementSeconds: widget.config.increment,
       onFlag: _onFlag,
     );
+  }
+  /// When you leave the Clock tab the clock pauses. Tap Resume when you return.
+  @override
+  void didUpdateWidget(ClockRunView old) {
+    super.didUpdateWidget(old);
+    if (old.active && !widget.active && _started && !_paused && _flagged == null) {
+      clock.pause();
+      setState(() => _paused = true);
+    }
   }
 
   @override

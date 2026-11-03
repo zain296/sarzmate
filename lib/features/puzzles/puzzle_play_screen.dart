@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:sarzmate/app/responsive/board_size.dart';
 import 'package:sarzmate/app/responsive/content_width.dart';
 import 'package:sarzmate/app/theme/app_colors.dart';
 import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/core/chess_game.dart';
 import 'package:sarzmate/data/models/puzzle.dart';
+import 'package:sarzmate/data/models/puzzle_history.dart';
 import 'package:sarzmate/features/game/board_view.dart';
 
-/// What the feedback card should say.
 enum _Fb { ready, right, wrong, hint, solved }
 
 class PuzzlePlayScreen extends StatefulWidget {
@@ -21,6 +22,7 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
   int _index = 0; // which puzzle
   int _step = 0; // which move of the solution we expect next
   int _streak = 0;
+  bool _recorded = false; // has this puzzle been written to the history?
   _Fb _fb = _Fb.ready;
 
   Puzzle get _puzzle => samplePuzzles[_index];
@@ -30,7 +32,7 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
   void initState() {
     super.initState();
     game = ChessGame(fen: samplePuzzles[0].fen);
-    game.onHumanMove = _onMove; // we are told about every move you make
+    game.onHumanMove = _onMove;
     _load(0);
   }
 
@@ -40,31 +42,41 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
     super.dispose();
   }
 
+  void _record(PuzzleOutcome outcome) {
+    if (_recorded) return;
+    _recorded = true;
+    PuzzleHistory.add(PuzzleAttempt(
+      theme: _puzzle.theme,
+      rating: _puzzle.rating,
+      outcome: outcome,
+      when: DateTime.now(),
+    ));
+  }
+
   void _load(int i) {
     setState(() {
       _index = i;
       _step = 0;
+      _recorded = false;
       _fb = _Fb.ready;
       game.humanSide = _side; // you may only move the solver's pieces
-      game.flipped = _side == 'b'; // show the board from your side
+      game.flipped = _side == 'b';
       game.reset(_puzzle.fen);
     });
   }
 
-  /// You made a move. Is it the one the puzzle expects?
   void _onMove(String uci) {
     if (uci == _puzzle.solution[_step]) {
       _step++;
       if (_step >= _puzzle.solution.length) {
-        // Solved. An empty humanSide matches no side, so the board locks.
-        game.humanSide = '';
+        game.humanSide = ''; // matches no side, so the board locks
+        _record(PuzzleOutcome.solved); // ignored if you already failed it
         setState(() {
           _fb = _Fb.solved;
           _streak++;
         });
         return;
       }
-      // Right, but the puzzle continues: play the opponent's reply.
       final reply = _puzzle.solution[_step];
       _step++;
       setState(() => _fb = _Fb.right);
@@ -73,6 +85,7 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
       });
     } else {
       game.undo(); // take the wrong move back
+      _record(PuzzleOutcome.failed); // the first wrong move counts as a fail
       setState(() {
         _fb = _Fb.wrong;
         _streak = 0;
@@ -82,11 +95,14 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
 
   void _hint() {
     if (_step >= _puzzle.solution.length) return;
-    game.select(_puzzle.solution[_step].substring(0, 2)); // pick the right piece
+    game.select(_puzzle.solution[_step].substring(0, 2));
     setState(() => _fb = _Fb.hint);
   }
 
-  void _next() => _load((_index + 1) % samplePuzzles.length);
+  void _next() {
+    _record(PuzzleOutcome.skipped); // ignored if already recorded
+    _load((_index + 1) % samplePuzzles.length);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,32 +110,33 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text('Puzzle ${_index + 1} of ${samplePuzzles.length}')),
-      body: SingleChildScrollView(
+      body: Padding(
         padding: const EdgeInsets.all(16),
+        // No scrolling: the board takes the free space, buttons stay visible.
         child: ContentWidth(
           maxWidth: 560,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
                 children: [
                   PillChip('Rating ${_puzzle.rating}'),
-                  const SizedBox(width: 8),
                   PillChip('Streak $_streak'),
-                  const SizedBox(width: 8),
                   PillChip(_puzzle.theme),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Text(
                 'Find the best move for ${_side == 'w' ? 'White' : 'Black'}',
                 style: text.titleLarge,
               ),
-              const SizedBox(height: 12),
-              BoardView(game: game),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
+              Expanded(child: BoardArea(child: BoardView(game: game))),
+              const SizedBox(height: 10),
               _feedback(text),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
@@ -145,7 +162,7 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
 
   Widget _feedback(TextTheme text) {
     final (IconData icon, Color color, String message) = switch (_fb) {
-      _Fb.ready => (Icons.touch_app_outlined, Colors.grey, 'Your move. Drag a piece, or tap it and then tap a square.'),
+      _Fb.ready => (Icons.touch_app_outlined, Colors.grey, 'Your move. Drag a piece, or tap it and then a square.'),
       _Fb.right => (Icons.check_circle_outline, AppColors.success, 'Correct! Keep going.'),
       _Fb.wrong => (Icons.close, AppColors.lossRed, 'Not quite. Try again.'),
       _Fb.hint => (Icons.lightbulb_outline, AppColors.amber, 'Hint: move the highlighted piece.'),
@@ -154,7 +171,7 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(14),
@@ -162,9 +179,9 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
       ),
       child: Row(
         children: [
-          Icon(icon, color: color),
+          Icon(icon, color: color, size: 20),
           const SizedBox(width: 10),
-          Expanded(child: Text(message, style: text.bodyMedium)),
+          Expanded(child: Text(message, style: text.bodySmall)),
         ],
       ),
     );

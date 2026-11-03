@@ -58,24 +58,38 @@ class PersonalInfoScreen extends StatefulWidget {
 
 class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   final _name = TextEditingController(text: 'Diya');
-  final _user = TextEditingController(text: 'diya_mate');
 
   @override
   void dispose() {
     _name.dispose();
-    _user.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     return _Page(
       title: 'Personal information',
       children: [
         _labeled(context, 'Full name', AuthField(controller: _name, hint: 'Full name')),
-        _labeled(context, 'Username', AuthField(controller: _user, hint: 'Username')),
-        _labeled(context, 'Player ID (cannot be changed)',
-            const Text('SM-482917')),
+        // The username is shown but locked: it is set once and never edited.
+        _labeled(
+          context,
+          'Username',
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(child: Text('@diya_mate', style: text.bodyMedium)),
+                Icon(Icons.lock_outline, size: 16, color: text.bodySmall?.color),
+              ],
+            ),
+          ),
+        ),
+        Text("Your username can't be changed once it is set.",
+            style: text.bodySmall),
+        const SizedBox(height: 14),
+        _labeled(context, 'Player ID', const Text('SM-482917')),
         PrimaryButton(label: 'Save changes', onPressed: () => _saved(context)),
       ],
     );

@@ -14,16 +14,29 @@ dependencies:
   cupertino_icons: ^1.0.8
   chess: ^0.7.0
   flutter_chess_board: ^1.0.1
-  google_fonts: ^6.2.1
   flutter_svg: ^2.0.10
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.13.1
 
 flutter:
   uses-material-design: true
 
   assets:
     - assets/images/logo/
+    - assets/fonts/OFL.txt
+    - assets/pieces/rhosgfx/
+
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-VariableFont_wght.ttf
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: false
+  image_path: "assets/icon/icon.png"
+  min_sdk_android: 21

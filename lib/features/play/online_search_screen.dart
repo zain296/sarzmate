@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:sarzmate/app/widgets/common.dart';
+import 'package:sarzmate/data/models/friend.dart';
 import 'package:sarzmate/features/game/game_screen.dart';
 
 class OnlineSearchScreen extends StatefulWidget {
-  const OnlineSearchScreen({super.key, required this.minutes});
+  const OnlineSearchScreen({super.key, required this.minutes, this.friend});
   final int minutes;
+  final Friend? friend;
 
   @override
   State<OnlineSearchScreen> createState() => _OnlineSearchScreenState();
@@ -16,35 +18,56 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse;
   Timer? _timer;
+  int? _countdown; // null = still searching, otherwise seconds until start
+
+  String get _opponent => widget.friend?.name ?? 'sara_knight';
+  String get _opponentRating =>
+      fmtRating(widget.friend?.rating ?? 1265);
 
   @override
   void initState() {
     super.initState();
-    // Repeats forever: value goes 0 -> 1, then starts again.
     _pulse = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1400))
-      ..repeat();
+      ..repeat(); // value goes 0 -> 1, then starts again
 
-    // Fake: after 3 seconds an opponent is "found".
-    _timer = Timer(const Duration(seconds: 3), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => GameScreen(
-            config: GameConfig(
-              label: 'RATED GAME',
-              title: 'Online game',
-              whiteName: 'Diya',
-              whiteSub: '1,248 rating',
-              blackName: 'sara_knight',
-              blackSub: '1,265 rating',
-              vsBot: true, // fake opponent
-              minutes: widget.minutes,
-            ),
+    // Fake: an opponent is "found" (a friend accepts a little faster).
+    _timer = Timer(Duration(seconds: widget.friend == null ? 3 : 2), _found);
+  }
+
+  void _found() {
+    if (!mounted) return;
+    setState(() => _countdown = 3);
+    // Count 3, 2, 1, then open the game. The clocks start only after that.
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      final left = (_countdown ?? 1) - 1;
+      if (left <= 0) {
+        t.cancel();
+        _startGame();
+      } else {
+        setState(() => _countdown = left);
+      }
+    });
+  }
+
+  void _startGame() {
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => GameScreen(
+          config: GameConfig(
+            label: widget.friend == null ? 'RATED GAME' : 'FRIEND GAME',
+            title: 'Online game',
+            whiteName: 'Diya',
+            whiteSub: '1,248',
+            blackName: _opponent,
+            blackSub: _opponentRating,
+            vsBot: true, // fake opponent
+            minutes: widget.minutes,
           ),
         ),
-      );
-    });
+      ),
+    );
   }
 
   @override
@@ -58,13 +81,15 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final countdown = _countdown;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Play online')),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
+          child: countdown == null
+              ? Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
@@ -82,14 +107,16 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen>
                           height: 80 + 90 * t,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: scheme.primary.withValues(alpha: 0.2 * (1 - t)),
+                            color: scheme.primary
+                                .withValues(alpha: 0.2 * (1 - t)),
                           ),
                         ),
                         Container(
                           width: 72,
                           height: 72,
                           decoration: BoxDecoration(
-                              color: scheme.primary, shape: BoxShape.circle),
+                              color: scheme.primary,
+                              shape: BoxShape.circle),
                           child: Icon(Icons.people_outline,
                               color: scheme.onPrimary, size: 32),
                         ),
@@ -98,7 +125,13 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen>
                   },
                 ),
               ),
-              Text('Finding an opponent…', style: text.titleLarge),
+              Text(
+                widget.friend == null
+                    ? 'Finding an opponent…'
+                    : 'Waiting for ${widget.friend!.name} to accept…',
+                textAlign: TextAlign.center,
+                style: text.titleLarge,
+              ),
               const SizedBox(height: 8),
               PillChip('${widget.minutes} min game'),
               const SizedBox(height: 24),
@@ -109,6 +142,39 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen>
                   child: const Text('Cancel'),
                 ),
               ),
+            ],
+          )
+          // Match found: show both players and a short countdown.
+              : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('MATCH FOUND', style: text.labelSmall),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Column(children: [
+                    const InitialsBadge('Diya', size: 64, round: true),
+                    const SizedBox(height: 8),
+                    Text('Diya', style: text.titleMedium),
+                    Text('1,248', style: text.bodySmall),
+                  ]),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text('vs', style: text.titleLarge),
+                  ),
+                  Column(children: [
+                    InitialsBadge(_opponent, size: 64, round: true),
+                    const SizedBox(height: 8),
+                    Text(_opponent, style: text.titleMedium),
+                    Text(_opponentRating, style: text.bodySmall),
+                  ]),
+                ],
+              ),
+              const SizedBox(height: 28),
+              Text('Starting in $countdown…', style: text.headlineMedium),
+              const SizedBox(height: 8),
+              PillChip('${widget.minutes} min game'),
             ],
           ),
         ),

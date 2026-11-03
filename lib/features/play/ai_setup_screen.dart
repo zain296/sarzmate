@@ -19,8 +19,7 @@ const _levels = [
 ];
 
 class AiSetupScreen extends StatefulWidget {
-  const AiSetupScreen({super.key, required this.minutes});
-  final int minutes; // time control chosen on Home
+  const AiSetupScreen({super.key});
 
   @override
   State<AiSetupScreen> createState() => _AiSetupScreenState();
@@ -29,17 +28,8 @@ class AiSetupScreen extends StatefulWidget {
 class _AiSetupScreenState extends State<AiSetupScreen> {
   int _level = 2;
   int _color = 0; // 0 white, 1 black, 2 random
-  late int _time;
-
-  @override
-  void initState() {
-    super.initState();
-    final i = [1, 5, 10].indexOf(widget.minutes);
-    _time = i < 0 ? 1 : i;
-  }
 
   void _start() {
-    // Work out which side you play.
     final side = _color == 2
         ? (Random().nextBool() ? 'w' : 'b')
         : (_color == 0 ? 'w' : 'b');
@@ -49,16 +39,16 @@ class _AiSetupScreenState extends State<AiSetupScreen> {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => GameScreen(
+          // No minutes: games against the AI have no clock.
           config: GameConfig(
             label: 'VS COMPUTER',
             title: '$level bot',
             whiteName: youWhite ? 'Diya' : 'SarzBot',
-            whiteSub: youWhite ? '1,248 rating' : level,
+            whiteSub: youWhite ? '1,248' : level,
             blackName: youWhite ? 'SarzBot' : 'Diya',
-            blackSub: youWhite ? level : '1,248 rating',
+            blackSub: youWhite ? level : '1,248',
             vsBot: true,
             youSide: side,
-            minutes: [1, 5, 10][_time],
           ),
         ),
       ),
@@ -113,17 +103,9 @@ class _AiSetupScreenState extends State<AiSetupScreen> {
                 selected: _color,
                 onChanged: (i) => setState(() => _color = i),
               ),
-              const SizedBox(height: 20),
-              Text('TIME CONTROL', style: text.labelSmall),
-              const SizedBox(height: 10),
-              SegmentedChoice(
-                options: const ['1 min', '5 min', '10 min'],
-                selected: _time,
-                onChanged: (i) => setState(() => _time = i),
-              ),
               const SizedBox(height: 16),
               Text(
-                'Demo: until the real engine is connected (Phase 6), the bot plays random legal moves, whatever the difficulty.',
+                'Demo: until the real engine is connected (Phase 6), the bot plays random legal moves at every difficulty.',
                 style: text.bodySmall,
               ),
               const SizedBox(height: 16),

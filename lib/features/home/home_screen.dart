@@ -3,18 +3,11 @@ import 'package:sarzmate/app/responsive/content_width.dart';
 import 'package:sarzmate/core/connectivity_service.dart';
 import 'package:sarzmate/features/home/date_label.dart';
 import 'package:sarzmate/features/home/widgets/continue_card.dart';
+import 'package:sarzmate/features/home/widgets/friends_section.dart';
 import 'package:sarzmate/features/home/widgets/quick_play_card.dart';
 
-/// Stateful because it remembers the chosen time control.
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
-
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  int _timeIndex = 1; // 0 = 1 min, 1 = 5 min, 2 = 10 min
 
   @override
   Widget build(BuildContext context) {
@@ -30,14 +23,12 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text(dateLabel(DateTime.now()), style: text.labelSmall),
             const SizedBox(height: 8),
-            // "Diya" is a placeholder; it will come from the signed-in user.
-            Text('Ready for your next move, Diya?',
-                style: text.headlineMedium),
+            Text('Ready for your next move, Diya?', style: text.headlineMedium),
             const SizedBox(height: 6),
             Text('Choose a mode and start playing.', style: text.bodySmall),
             const SizedBox(height: 16),
 
-            // Offline banner: only visible when there is no connection.
+            // Offline banner: only visible with no connection.
             ValueListenableBuilder<bool>(
               valueListenable: AppConnection.online,
               builder: (context, online, _) {
@@ -67,12 +58,11 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
 
-            QuickPlayCard(
-              timeIndex: _timeIndex,
-              onTimeChanged: (i) => setState(() => _timeIndex = i),
-            ),
+            const QuickPlayCard(),
             const SizedBox(height: 16),
             const ContinueCard(),
+            const SizedBox(height: 20),
+            const FriendsSection(),
           ],
         ),
       ),

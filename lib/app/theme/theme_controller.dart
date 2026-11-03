@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 class ThemeController {
   ThemeController._();
 
-  static final ValueNotifier<ThemeMode> mode = ValueNotifier(ThemeMode.light);
+  static final ValueNotifier<ThemeMode> mode = ValueNotifier(ThemeMode.dark);
 
   static void setDark(bool isDark) {
     mode.value = isDark ? ThemeMode.dark : ThemeMode.light;

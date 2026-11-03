@@ -52,12 +52,12 @@ class _AppShellState extends State<AppShell> {
           // keeps running while you look at another tab.
           child: IndexedStack(
             index: _index,
-            children: const [
-              HomeScreen(),
-              PuzzlesScreen(),
-              ClockTab(),
-              HistoryScreen(),
-              ProfileScreen(),
+            children: [
+              const HomeScreen(),
+              const PuzzlesScreen(),
+              ClockTab(active: _index == 2), // 2 = the Clock tab
+              const HistoryScreen(),
+              const ProfileScreen(),
             ],
           ),
         ),

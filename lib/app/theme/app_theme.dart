@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 import 'app_text.dart';
 
 class AppTheme {
   AppTheme._();
+
+  static const fontFamily = 'PlusJakartaSans';
 
   static ThemeData get light => _build(
     const ColorScheme(
@@ -56,14 +57,15 @@ class AppTheme {
         .merge(base.textTheme)
         .merge(AppText.styles(muted: muted));
 
-    TextStyle navLabel(bool selected) => GoogleFonts.plusJakartaSans(
+    TextStyle navLabel(bool selected) => TextStyle(
+      fontFamily: fontFamily,
       fontSize: 10,
       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
       color: selected ? scheme.primary : muted,
     );
 
     return base.copyWith(
-      textTheme: _withFont(withSizes, GoogleFonts.plusJakartaSans),
+      textTheme: withSizes.apply(fontFamily: fontFamily),
       navigationBarTheme: NavigationBarThemeData(
         height: 64,
         elevation: 0,
@@ -91,33 +93,6 @@ class AppTheme {
         selectedLabelTextStyle: navLabel(true),
         unselectedLabelTextStyle: navLabel(false),
       ),
-    );
-  }
-
-  /// Applies one font to every text style, one by one.
-  static TextTheme _withFont(
-      TextTheme theme,
-      TextStyle Function({TextStyle? textStyle}) font,
-      ) {
-    TextStyle? apply(TextStyle? style) =>
-        style == null ? null : font(textStyle: style);
-
-    return theme.copyWith(
-      displayLarge: apply(theme.displayLarge),
-      displayMedium: apply(theme.displayMedium),
-      displaySmall: apply(theme.displaySmall),
-      headlineLarge: apply(theme.headlineLarge),
-      headlineMedium: apply(theme.headlineMedium),
-      headlineSmall: apply(theme.headlineSmall),
-      titleLarge: apply(theme.titleLarge),
-      titleMedium: apply(theme.titleMedium),
-      titleSmall: apply(theme.titleSmall),
-      bodyLarge: apply(theme.bodyLarge),
-      bodyMedium: apply(theme.bodyMedium),
-      bodySmall: apply(theme.bodySmall),
-      labelLarge: apply(theme.labelLarge),
-      labelMedium: apply(theme.labelMedium),
-      labelSmall: apply(theme.labelSmall),
     );
   }
 }

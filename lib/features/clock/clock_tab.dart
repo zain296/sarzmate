@@ -4,7 +4,8 @@ import 'package:sarzmate/features/clock/clock_run_view.dart';
 import 'package:sarzmate/features/clock/clock_setup_view.dart';
 
 class ClockTab extends StatefulWidget {
-  const ClockTab({super.key});
+  const ClockTab({super.key, required this.active});
+  final bool active; // true while the Clock tab is the one on screen
 
   @override
   State<ClockTab> createState() => _ClockTabState();
@@ -22,6 +23,7 @@ class _ClockTabState extends State<ClockTab> {
     return ClockRunView(
       key: ValueKey(config),
       config: config,
+      active: widget.active,
       onExit: () => setState(() => _config = null),
     );
   }

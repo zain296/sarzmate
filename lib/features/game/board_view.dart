@@ -1,30 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:sarzmate/app/theme/app_colors.dart';
 import 'package:sarzmate/core/chess_game.dart';
+import 'package:sarzmate/features/game/piece_image.dart';
 
 const _glyphs = {
-  'K': '♚', 'Q': '♛', 'R': '♜', 'B': '♝', 'N': '♞', 'P': '♟',
+  'K': '♚', 'Q': '♛', 'R': '♜', 'B': '♝', 'N': '♞', 'P': '♟\uFE0E',
 };
 
-/// The text symbol for a piece letter. "\uFE0E" stops Android from
-/// turning the pawn into a colorful emoji.
 String pieceGlyph(String piece) => '${_glyphs[piece.toUpperCase()]!}\uFE0E';
 
-/// A piece as a Text widget: white pieces get a dark outline-like shadow.
+/// A piece drawn as two layers: an outline underneath, a solid fill on top.
+/// White pieces are white with a dark edge, black pieces are near-black.
 Widget pieceWidget(String piece, double size, {double opacity = 1}) {
   final isWhite = piece == piece.toUpperCase();
-  const ink = Color(0xFF14201B);
-  return Text(
-    pieceGlyph(piece),
-    style: TextStyle(
-      fontSize: size,
-      height: 1,
-      color: (isWhite ? Colors.white : ink).withValues(alpha: opacity),
-      shadows: isWhite
-          ? const [Shadow(color: ink, blurRadius: 2), Shadow(color: ink, blurRadius: 1)]
-          : null,
+  final glyph = pieceGlyph(piece);
+  final fill = isWhite ? const Color(0xFFFFFFFF) : const Color(0xFF1A1A1A);
+  final edge = isWhite ? const Color(0xFF1A1A1A) : const Color(0x66FFFFFF);
+
+  final outline = TextStyle(
+    fontSize: size,
+    height: 1,
+    foreground: Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size * (isWhite ? 0.08 : 0.04)
+      ..strokeJoin = StrokeJoin.round
+      ..color = edge,
+  );
+
+  final piece0 = SizedBox(
+    width: size,
+    height: size,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Text(glyph, style: outline),
+        Text(glyph, style: TextStyle(fontSize: size, height: 1, color: fill)),
+      ],
     ),
   );
+  return opacity < 1 ? Opacity(opacity: opacity, child: piece0) : piece0;
 }
 
 /// The interactive board. Give it a [ChessGame] and it does the rest.
@@ -34,27 +48,33 @@ class BoardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // RepaintBoundary: the board is redrawn on its own, not with the clocks.
+    // RepaintBoundary: the board repaints on its own, not with the clocks.
     return RepaintBoundary(
-      // ListenableBuilder rebuilds this part whenever the game changes.
       child: ListenableBuilder(
         listenable: game,
         builder: (context, _) {
           final board = game.board;
           return AspectRatio(
-            aspectRatio: 1, // always a perfect square
+            aspectRatio: 1,
             child: LayoutBuilder(builder: (context, constraints) {
               final cell = constraints.maxWidth / 8;
+              // THE FIX: every row and every square gets a fixed size.
+              // Before, a square shrank or grew to fit its piece.
               return ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 child: Column(
                   children: [
                     for (var r = 0; r < 8; r++)
-                      Expanded(
+                      SizedBox(
+                        height: cell,
                         child: Row(
                           children: [
                             for (var c = 0; c < 8; c++)
-                              Expanded(child: _squareAt(board, r, c, cell)),
+                              SizedBox(
+                                width: cell,
+                                height: cell,
+                                child: _squareAt(board, r, c, cell),
+                              ),
                           ],
                         ),
                       ),
@@ -68,14 +88,13 @@ class BoardView extends StatelessWidget {
     );
   }
 
-  /// Row r, column c on screen -> which square of the board is it?
+  /// Row r, column c on screen -> which board square is it?
   Widget _squareAt(List<List<String>> board, int r, int c, double cell) {
     final file = game.flipped ? 7 - c : c; // 0 = a ... 7 = h
     final rank = game.flipped ? r + 1 : 8 - r; // 1 ... 8
-    final name = '${'abcdefgh'[file]}$rank';
     return _Square(
       game: game,
-      name: name,
+      name: '${'abcdefgh'[file]}$rank',
       piece: board[8 - rank][file],
       dark: (file + rank) % 2 == 1, // a1 is a dark square
       cell: cell,
@@ -103,21 +122,23 @@ class _Square extends StatelessWidget {
     final isSelected = game.selected == name;
     final isTarget = game.targets.contains(name);
     final isLast = game.lastFrom == name || game.lastTo == name;
+    // The king of the side to move glows red while in check.
+    final isCheck =
+        game.inCheck && piece == (game.turn == 'w' ? 'K' : 'k');
 
-    // Square color, with an amber tint for highlights.
-    final base = dark ? AppColors.boardDark : AppColors.boardLight;
-    var bg = base;
-    if (isLast) bg = Color.alphaBlend(AppColors.amber.withValues(alpha: 0.35), base);
-    if (isSelected) bg = Color.alphaBlend(AppColors.amber.withValues(alpha: 0.6), base);
+    // Start from the board color and blend soft highlights over it.
+    var bg = dark ? AppColors.boardDark : AppColors.boardLight;
+    if (isLast) bg = Color.alphaBlend(const Color(0x66F2C94C), bg);
+    if (isSelected) bg = Color.alphaBlend(const Color(0x99F2C94C), bg);
+    if (isCheck) bg = Color.alphaBlend(AppColors.lossRed.withValues(alpha: 0.6), bg);
 
-    // A DragTarget accepts a dropped piece. The GestureDetector handles taps.
     return DragTarget<String>(
       onWillAcceptWithDetails: (_) => true,
       onAcceptWithDetails: (details) => game.dropMove(details.data, name),
       builder: (context, candidate, rejected) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => game.tapSquare(name),
-        child: Container(
+        child: ColoredBox(
           color: bg,
           child: Stack(
             alignment: Alignment.center,
@@ -131,42 +152,43 @@ class _Square extends StatelessWidget {
     );
   }
 
-  /// A dot on an empty target square, a ring around a piece you can capture.
+  /// A small dot on an empty target, a thin ring around a capturable piece.
   Widget _targetMark() {
-    final mark = Colors.black.withValues(alpha: 0.25);
+    const mark = Color(0x4D102A20);
     if (piece.isEmpty) {
       return Container(
-        width: cell * 0.3,
-        height: cell * 0.3,
-        decoration: BoxDecoration(color: mark, shape: BoxShape.circle),
+        width: cell * 0.28,
+        height: cell * 0.28,
+        decoration: const BoxDecoration(color: mark, shape: BoxShape.circle),
       );
     }
     return Container(
-      width: cell * 0.92,
-      height: cell * 0.92,
+      width: cell * 0.9,
+      height: cell * 0.9,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: mark, width: cell * 0.08),
+        border: Border.all(color: mark, width: cell * 0.07),
       ),
     );
   }
 
   Widget _piece() {
-    final glyph = pieceWidget(piece, cell * 0.78);
-    if (!game.canMovePiece(piece)) return glyph; // not draggable
+    final size = cell * 0.96; // pieces fill most of the square; tune this number
+    final image = pieceImage(piece, size);
+    if (!game.canMovePiece(piece)) return image; // not draggable
     return Draggable<String>(
-      data: name, // what the DragTarget receives: the square we came from
+      data: name, // the DragTarget receives the square we came from
       onDragStarted: () => game.select(name), // show legal moves while dragging
       feedback: Material(
         type: MaterialType.transparency,
         child: SizedBox(
-          width: cell * 1.3,
-          height: cell * 1.3,
-          child: Center(child: pieceWidget(piece, cell * 1.1)),
+          width: cell * 1.4,
+          height: cell * 1.4,
+          child: Center(child: pieceImage(piece, cell * 1.25)),
         ),
       ),
-      childWhenDragging: pieceWidget(piece, cell * 0.78, opacity: 0.25),
-      child: glyph,
+      childWhenDragging: pieceImage(piece, size, opacity: 0.25),
+      child: image,
     );
   }
 }

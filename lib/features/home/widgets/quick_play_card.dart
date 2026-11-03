@@ -4,20 +4,10 @@ import 'package:sarzmate/core/connectivity_service.dart';
 import 'package:sarzmate/features/game/game_screen.dart';
 import 'package:sarzmate/features/play/ai_setup_screen.dart';
 import 'package:sarzmate/features/play/lan_screen.dart';
-import 'package:sarzmate/features/play/online_search_screen.dart';
+import 'package:sarzmate/features/play/online_setup_screen.dart';
 
 class QuickPlayCard extends StatelessWidget {
-  const QuickPlayCard({
-    super.key,
-    required this.timeIndex,
-    required this.onTimeChanged,
-  });
-
-  final int timeIndex;
-  final ValueChanged<int> onTimeChanged;
-
-  static const _minutesFor = [1, 5, 10];
-  int get minutes => _minutesFor[timeIndex];
+  const QuickPlayCard({super.key});
 
   void _open(BuildContext context, Widget screen) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
@@ -25,14 +15,12 @@ class QuickPlayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
     // Rebuild when the connection changes, to disable "Play online".
     return ValueListenableBuilder<bool>(
       valueListenable: AppConnection.online,
       builder: (context, online, _) => AppCard(
-        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -46,16 +34,14 @@ class QuickPlayCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text('Start a new game', style: text.titleLarge),
             const SizedBox(height: 14),
-
             _ModeTile(
               icon: Icons.people_outline,
               title: 'Play online',
-              caption: online
-                  ? 'Find a rated opponent'
-                  : 'Needs an internet connection',
+              caption:
+              online ? 'Find a rated opponent' : 'Needs an internet connection',
               featured: true,
               onTap: online
-                  ? () => _open(context, OnlineSearchScreen(minutes: minutes))
+                  ? () => _open(context, const OnlineSetupScreen())
                   : null,
             ),
             const SizedBox(height: 10),
@@ -63,7 +49,7 @@ class QuickPlayCard extends StatelessWidget {
               icon: Icons.smart_toy_outlined,
               title: 'Play with AI',
               caption: 'Choose your difficulty',
-              onTap: () => _open(context, AiSetupScreen(minutes: minutes)),
+              onTap: () => _open(context, const AiSetupScreen()),
             ),
             const SizedBox(height: 10),
             _ModeTile(
@@ -72,16 +58,16 @@ class QuickPlayCard extends StatelessWidget {
               caption: 'Practice moves for both sides',
               onTap: () => _open(
                 context,
-                GameScreen(
+                const GameScreen(
                   config: GameConfig(
                     label: 'SELF PRACTICE',
                     title: 'Practice board',
                     whiteName: 'Diya',
-                    whiteSub: '1,248 rating',
+                    whiteSub: '1,248',
                     blackName: 'Black side',
                     blackSub: 'Move either color',
                     practice: true,
-                    minutes: minutes,
+                    minutes: 10,
                   ),
                 ),
               ),
@@ -91,24 +77,7 @@ class QuickPlayCard extends StatelessWidget {
               icon: Icons.wifi,
               title: 'Play on LAN',
               caption: 'Connect nearby on the same Wi-Fi',
-              onTap: () => _open(context, LanScreen(minutes: minutes)),
-            ),
-
-            const SizedBox(height: 16),
-            Divider(color: scheme.outline),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(Icons.schedule, size: 16, color: text.bodySmall?.color),
-                const SizedBox(width: 6),
-                Text('Time control', style: text.bodySmall),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SegmentedChoice(
-              options: const ['1 min', '5 min', '10 min'],
-              selected: timeIndex,
-              onChanged: onTimeChanged,
+              onTap: () => _open(context, const LanScreen()),
             ),
           ],
         ),
