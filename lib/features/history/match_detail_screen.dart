@@ -5,9 +5,9 @@ import 'package:sarzmate/app/theme/app_colors.dart';
 import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/data/models/match_record.dart';
 import 'package:sarzmate/features/history/match_row.dart';
-import 'package:sarzmate/features/home/widgets/continue_card.dart' show MiniBoard;
-
+import 'package:sarzmate/app/widgets/mini_board.dart';
 // A fake game record for the replay (a Ruy Lopez opening).
+
 const _moves = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7'];
 
 class MatchDetailScreen extends StatefulWidget {

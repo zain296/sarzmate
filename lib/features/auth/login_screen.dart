@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/responsive/content_width.dart';
 import '../../app/widgets/sarz_logo.dart';
-import 'package:sarzmate/app/widgets/login_form.dart';
+import 'package:sarzmate/features/auth/login_form.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});

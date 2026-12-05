@@ -13,7 +13,6 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   chess: ^0.7.0
-  flutter_chess_board: ^1.0.1
   flutter_svg: ^2.0.10
 
 dev_dependencies:

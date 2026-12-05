@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app/responsive/content_width.dart';
 import '../../app/shell/app_shell.dart';
 import 'package:sarzmate/features/auth/validators.dart';
-import 'auth_field.dart';
+import '../../app/widgets/auth_field.dart';
 
 class CreateAccountScreen extends StatefulWidget {
   const CreateAccountScreen({super.key});
