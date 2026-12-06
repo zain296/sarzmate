@@ -19,6 +19,8 @@ class AppTheme {
       surface: AppColors.lightSurface,
       onSurface: AppColors.lightText,
       outline: AppColors.lightBorder,
+      // No colored "tint" on app bars, dialogs and menus.
+      surfaceTint: Colors.transparent,
     ),
     AppColors.lightBackground,
   );
@@ -35,6 +37,7 @@ class AppTheme {
       surface: AppColors.darkSurface,
       onSurface: AppColors.darkText,
       outline: AppColors.darkBorder,
+      surfaceTint: Colors.transparent,
     ),
     AppColors.darkBackground,
   );
@@ -47,15 +50,15 @@ class AppTheme {
       scaffoldBackgroundColor: background,
     );
 
-    final muted = scheme.brightness == Brightness.light
-        ? AppColors.lightTextMuted
-        : AppColors.darkTextMuted;
+    final isLight = scheme.brightness == Brightness.light;
+    final muted = isLight ? AppColors.lightTextMuted : AppColors.darkTextMuted;
 
     // Flutter's defaults first, then your colors, then the SarzMate scale.
-    final withSizes = Typography.material2021()
+    final textTheme = Typography.material2021()
         .englishLike
         .merge(base.textTheme)
-        .merge(AppText.styles(muted: muted));
+        .merge(AppText.styles(muted: muted))
+        .apply(fontFamily: fontFamily);
 
     TextStyle navLabel(bool selected) => TextStyle(
       fontFamily: fontFamily,
@@ -64,8 +67,74 @@ class AppTheme {
       color: selected ? scheme.primary : muted,
     );
 
+    // One shape and one text style for every button in the app.
+    final buttonShape =
+    RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+    final buttonText = textTheme.labelLarge;
+
     return base.copyWith(
-      textTheme: withSizes.apply(fontFamily: fontFamily),
+      textTheme: textTheme,
+
+      // ---------- Buttons ----------
+      // Disabled = a faded version of the normal button. The label keeps its
+      // normal color, so it stays readable in light and dark mode.
+      // (Sizes stay small here on purpose: full-width buttons set
+      // Size.fromHeight(48) themselves, which would break inside a Row.)
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          disabledBackgroundColor: scheme.primary.withValues(alpha: 0.55),
+          disabledForegroundColor: scheme.onPrimary,
+          minimumSize: const Size(64, 44),
+          shape: buttonShape,
+          textStyle: buttonText,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: scheme.primary,
+          side: BorderSide(color: scheme.outline),
+          minimumSize: const Size(64, 44),
+          shape: buttonShape,
+          textStyle: buttonText,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
+          shape: buttonShape,
+          textStyle: buttonText,
+        ),
+      ),
+
+      // ---------- Small widgets ----------
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor:
+        isLight ? AppColors.lightPrimary : AppColors.darkBorder,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: isLight ? Colors.white : AppColors.darkText,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : muted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.outline,
+        ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      // Every Divider / VerticalDivider now uses the theme border color.
+      dividerTheme: DividerThemeData(color: scheme.outline, space: 1, thickness: 1),
+
+      // ---------- Navigation ----------
       navigationBarTheme: NavigationBarThemeData(
         height: 64,
         elevation: 0,

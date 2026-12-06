@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 /// Which piece set the app uses. One place to change it.
-const pieceSet = 'rhosgfx';
+const pieceSet = 'merida';
 
 /// A piece as a picture. [piece] is a FEN letter:
 /// 'K' is the white king, 'p' is a black pawn.

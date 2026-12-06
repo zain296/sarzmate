@@ -14,6 +14,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   chess: ^0.7.0
   flutter_svg: ^2.0.10
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -25,9 +26,10 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/sounds/
+    - assets/pieces/merida/
     - assets/images/logo/
     - assets/fonts/OFL.txt
-    - assets/pieces/rhosgfx/
 
   fonts:
     - family: PlusJakartaSans

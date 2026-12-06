@@ -110,51 +110,75 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text('Puzzle ${_index + 1} of ${samplePuzzles.length}')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        // No scrolling: the board takes the free space, buttons stay visible.
-        child: ContentWidth(
-          maxWidth: 560,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  PillChip('Rating ${_puzzle.rating}'),
-                  PillChip('Streak $_streak'),
-                  PillChip(_puzzle.theme),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Find the best move for ${_side == 'w' ? 'White' : 'Black'}',
-                style: text.titleLarge,
-              ),
-              const SizedBox(height: 10),
-              Expanded(child: BoardArea(child: BoardView(game: game))),
-              const SizedBox(height: 10),
-              _feedback(text),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _fb == _Fb.solved ? null : _hint,
-                      icon: const Icon(Icons.lightbulb_outline),
-                      label: const Text('Hint'),
+      // No scrolling: the board takes the free space, in the middle, as wide
+      // as the screen. The text above and the buttons below stay visible.
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            ContentWidth(
+              maxWidth: 560,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        PillChip('Rating ${_puzzle.rating}'),
+                        PillChip('Streak $_streak'),
+                        PillChip(_puzzle.theme),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: PrimaryButton(
-                        label: 'Next', icon: Icons.arrow_forward, onPressed: _next),
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    Text(
+                      'Find the best move for ${_side == 'w' ? 'White' : 'Black'}',
+                      style: text.titleLarge,
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: BoardArea(child: BoardView(game: game, radius: 0)),
+            ),
+            const SizedBox(height: 10),
+            ContentWidth(
+              maxWidth: 560,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _feedback(text),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _fb == _Fb.solved ? null : _hint,
+                            icon: const Icon(Icons.lightbulb_outline),
+                            label: const Text('Hint'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: PrimaryButton(
+                              label: 'Next',
+                              icon: Icons.arrow_forward,
+                              onPressed: _next),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

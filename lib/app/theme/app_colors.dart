@@ -9,7 +9,7 @@ class AppColors {
   static const lightSelected = Color(0xFF164B3B);
   static const lightIconTint = Color(0xFFE3EEE8);
   static const lightText = Color(0xFF17201C);
-  static const lightTextMuted = Color(0xFF8B8B8B);
+  static const lightTextMuted = Color(0xFF6B6B6B);
 
   // Dark theme
   static const darkTextMuted = Color(0xFF84958D);
@@ -23,8 +23,8 @@ class AppColors {
   static const success = Color(0xFF41AA82);
   static const amber = Color(0xFFE49A45);
   static const lossRed = Color(0xFFB3382C); // approximate
-  static const boardLight = Color(0xFFEEE5CE);
-  static const boardDark = Color(0xFF789785);
+  static const boardLight = Color(0xFFEEEED2);
+  static const boardDark = Color(0xFF769656);
   // Game screen panel colors (same in both themes)
   static const gamePanel = Color(0xFF0F392D);
   static const gameCard = Color(0xFF1D4539);

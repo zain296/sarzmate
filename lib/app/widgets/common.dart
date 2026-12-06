@@ -256,8 +256,7 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final fg = scheme.onPrimary.withValues(alpha: onPressed == null ? 0.6 : 1);
-
+    final fg = scheme.onPrimary;
     return FilledButton(
       // While loading we keep the button "enabled" so it keeps its color.
       onPressed: loading ? () {} : onPressed,
