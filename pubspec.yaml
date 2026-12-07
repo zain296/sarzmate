@@ -15,6 +15,7 @@ dependencies:
   chess: ^0.7.0
   flutter_svg: ^2.0.10
   audioplayers: ^6.8.1
+  supabase_flutter: ^2.18.3
 
 dev_dependencies:
   flutter_test:
