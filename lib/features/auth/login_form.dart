@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
-import '../../../app/shell/app_shell.dart';
-import 'create_account_screen.dart';
+import 'package:sarzmate/app/shell/app_shell.dart';
+import 'package:sarzmate/app/widgets/auth_field.dart';
+import 'package:sarzmate/app/widgets/common.dart';
+import 'package:sarzmate/core/services.dart';
+import 'package:sarzmate/data/models/app_user.dart';
+import 'package:sarzmate/data/repositories/auth_repository.dart';
+import 'package:sarzmate/features/auth/choose_username_screen.dart';
+import 'package:sarzmate/features/auth/create_account_screen.dart';
+import 'package:sarzmate/features/auth/forgot_password_screen.dart';
 import 'package:sarzmate/features/auth/validators.dart';
-import '../../app/widgets/auth_field.dart';
-import 'package:sarzmate/features//auth/forgot_password_screen.dart';
 
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key});
@@ -28,13 +33,16 @@ class _LoginFormState extends State<LoginForm> {
     super.dispose();
   }
 
-  void _openApp() {
+  /// Open the app. A user who has not chosen a username yet goes there first.
+  void _openApp(AppUser? user) {
+    final Widget next = (user != null && !user.usernameSet)
+        ? const ChooseUsernameScreen()
+        : const AppShell();
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const AppShell()),
+      MaterialPageRoute(builder: (_) => next),
     );
   }
 
-  // Fake sign-in for Part 1. Test rule: the password "wrong123" fails.
   Future<void> _signIn() async {
     if (_loading) return;
 
@@ -48,22 +56,31 @@ class _LoginFormState extends State<LoginForm> {
     if (emailError != null || passwordError != null) return;
 
     setState(() => _loading = true);
-    await Future.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return; // the screen may have closed while we waited
-
-    if (_password.text == 'wrong123') {
+    try {
+      final user = await authRepository.signIn(
+        email: _email.text,
+        password: _password.text,
+      );
+      if (!mounted) return; // the screen may have closed while we waited
+      _openApp(user);
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
       setState(() {
         _loading = false;
-        _formError = 'Incorrect email or password.';
+        _formError = e.message;
       });
-      return;
     }
-    _openApp();
   }
 
-  void _openCreateAccount() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const CreateAccountScreen()),
+  void _guest() {
+    CurrentUser.user.value = null; // guest: no account
+    _openApp(null);
+  }
+
+  void _google() {
+    // Real Google sign-in is the next step (it needs Google Cloud setup).
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Google sign-in is coming in the next step.')),
     );
   }
 
@@ -76,15 +93,12 @@ class _LoginFormState extends State<LoginForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         OutlinedButton(
-          onPressed: _loading ? null : _openApp, // fake Google sign-in
+          onPressed: _loading ? null : _google,
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
             backgroundColor: scheme.surface,
             foregroundColor: scheme.onSurface,
             side: BorderSide(color: scheme.outline),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -112,7 +126,6 @@ class _LoginFormState extends State<LoginForm> {
           ],
         ),
         const SizedBox(height: 18),
-
         AuthField(
           controller: _email,
           hint: 'Email address',
@@ -145,6 +158,7 @@ class _LoginFormState extends State<LoginForm> {
             }
           },
           suffix: IconButton(
+            tooltip: _hidePassword ? 'Show password' : 'Hide password',
             icon: Icon(
               _hidePassword
                   ? Icons.visibility_outlined
@@ -184,74 +198,48 @@ class _LoginFormState extends State<LoginForm> {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
             ),
-            child: Text('Forgot password?',
-                style: text.labelMedium?.copyWith(color: scheme.primary)),
+            child: const Text('Forgot password?'),
           ),
         ),
         const SizedBox(height: 4),
 
-        FilledButton(
+        PrimaryButton(
+          label: 'Sign in',
+          icon: Icons.arrow_forward,
+          loading: _loading,
           onPressed: _signIn, // _signIn ignores taps while loading
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: _loading
-              ? SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: scheme.onPrimary,
-            ),
-          )
-              : Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('Sign in',
-                  style: text.labelLarge
-                      ?.copyWith(color: scheme.onPrimary)),
-              const SizedBox(width: 8),
-              Icon(Icons.arrow_forward,
-                  size: 16, color: scheme.onPrimary),
-            ],
-          ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text('New to SarzMate?', style: text.bodySmall),
-            GestureDetector(
-              onTap: _openCreateAccount,
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Text('Create account',
-                    style: text.labelMedium?.copyWith(color: scheme.primary)),
+            TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CreateAccountScreen()),
               ),
+              child: const Text('Create account'),
             ),
           ],
         ),
 
         // Guest entry: works with no internet
         TextButton(
-          onPressed: _loading ? null : _openApp,
+          onPressed: _loading ? null : _guest,
           child: Text('Continue without account',
-              style: text.labelMedium?.copyWith(color: scheme.onSurface)),
+              style: text.labelLarge?.copyWith(color: scheme.onSurface)),
         ),
         Text(
           'Guest mode works offline. Online play and rating need an account.',
           textAlign: TextAlign.center,
-          style: text.bodySmall?.copyWith(fontSize: 9),
+          style: text.bodySmall,
         ),
         const SizedBox(height: 12),
         Text(
           'By continuing, you agree to our Terms and Privacy Policy.',
           textAlign: TextAlign.center,
-          style: text.bodySmall?.copyWith(fontSize: 9),
+          style: text.bodySmall,
         ),
       ],
     );

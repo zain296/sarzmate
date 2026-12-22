@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import '../widgets/sarz_logo.dart';
+import 'package:sarzmate/app/widgets/common.dart';
+import 'package:sarzmate/app/widgets/sarz_logo.dart';
+import 'package:sarzmate/data/models/app_user.dart';
 
 class AppTopBar extends StatelessWidget {
   const AppTopBar({super.key});
@@ -33,10 +35,14 @@ class AppTopBar extends StatelessWidget {
             style: text.titleLarge,
           ),
           const Spacer(),
-          _Avatar(
-            initials: 'ZS', // placeholder: later it comes from the signed-in user
-            color: scheme.primary,
-            textColor: scheme.onPrimary,
+          // The initials come from the signed-in user (or "Guest").
+          ValueListenableBuilder<AppUser?>(
+            valueListenable: CurrentUser.user,
+            builder: (context, user, _) => _Avatar(
+              initials: badgeFor(user?.displayName ?? 'Guest'),
+              color: scheme.primary,
+              textColor: scheme.onPrimary,
+            ),
           ),
         ],
       ),

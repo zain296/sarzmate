@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../app/responsive/content_width.dart';
-import '../../app/shell/app_shell.dart';
+import 'package:sarzmate/app/responsive/content_width.dart';
+import 'package:sarzmate/app/widgets/auth_field.dart';
+import 'package:sarzmate/app/widgets/common.dart';
+import 'package:sarzmate/core/services.dart';
+import 'package:sarzmate/data/repositories/auth_repository.dart';
+import 'package:sarzmate/features/auth/choose_username_screen.dart';
 import 'package:sarzmate/features/auth/validators.dart';
-import '../../app/widgets/auth_field.dart';
 
 class CreateAccountScreen extends StatefulWidget {
   const CreateAccountScreen({super.key});
@@ -23,6 +26,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   String? _emailError;
   String? _passwordError;
   String? _confirmError;
+  String? _formError;
 
   @override
   void dispose() {
@@ -33,7 +37,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     super.dispose();
   }
 
-  // Fake signup for Part 1.
   Future<void> _createAccount() async {
     if (_loading) return;
 
@@ -46,6 +49,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       _emailError = emailError;
       _passwordError = passwordError;
       _confirmError = confirmError;
+      _formError = null;
     });
     if (nameError != null ||
         emailError != null ||
@@ -55,13 +59,52 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     }
 
     setState(() => _loading = true);
-    await Future.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return;
+    try {
+      final user = await authRepository.signUp(
+        fullName: _name.text,
+        email: _email.text,
+        password: _password.text,
+      );
+      if (!mounted) return;
 
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const AppShell()),
-          (route) => false,
+      if (user == null) {
+        // "Confirm email" is on in Supabase: they must open the email first.
+        setState(() => _loading = false);
+        await _showCheckEmail();
+        return;
+      }
+
+      // New accounts always choose a username next.
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const ChooseUsernameScreen()),
+            (route) => false,
+      );
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _formError = e.message;
+      });
+    }
+  }
+
+  Future<void> _showCheckEmail() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Check your email'),
+        content: Text(
+            'We sent a confirmation link to ${_email.text.trim()}. '
+                'Open it, then sign in.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
     );
+    if (mounted) Navigator.of(context).pop(); // back to the sign-in screen
   }
 
   @override
@@ -70,6 +113,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     final text = Theme.of(context).textTheme;
 
     final eye = IconButton(
+      tooltip: _hidePassword ? 'Show password' : 'Hide password',
       icon: Icon(
         _hidePassword
             ? Icons.visibility_outlined
@@ -126,8 +170,11 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   onChanged: (_) {
-                    if (_emailError != null) {
-                      setState(() => _emailError = null);
+                    if (_emailError != null || _formError != null) {
+                      setState(() {
+                        _emailError = null;
+                        _formError = null;
+                      });
                     }
                   },
                 ),
@@ -171,8 +218,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                         value: _agreed,
                         activeColor: scheme.primary,
                         checkColor: scheme.onPrimary,
-                        onChanged: (v) =>
-                            setState(() => _agreed = v ?? false),
+                        onChanged: (v) => setState(() => _agreed = v ?? false),
                       ),
                       Expanded(
                         child: Text(
@@ -183,41 +229,47 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _agreed ? _createAccount : null,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
+
+                // Whole-form error (for example: email already used)
+                if (_formError != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: scheme.error.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: scheme.error.withValues(alpha: 0.4)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error_outline,
+                            size: 16, color: scheme.error),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(_formError!,
+                              style: text.bodySmall
+                                  ?.copyWith(color: scheme.error)),
+                        ),
+                      ],
                     ),
                   ),
-                  child: _loading
-                      ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: scheme.onPrimary,
-                    ),
-                  )
-                      : Text('Create account',
-                      style: text.labelLarge
-                          ?.copyWith(color: scheme.onPrimary)),
+                ],
+                const SizedBox(height: 12),
+                PrimaryButton(
+                  label: 'Create account',
+                  loading: _loading,
+                  // Disabled until the box is ticked.
+                  onPressed: _agreed ? _createAccount : null,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text('Already have an account?', style: text.bodySmall),
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Padding(
-                        padding: const EdgeInsets.all(6),
-                        child: Text('Sign in',
-                            style: text.labelMedium
-                                ?.copyWith(color: scheme.primary)),
-                      ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Sign in'),
                     ),
                   ],
                 ),

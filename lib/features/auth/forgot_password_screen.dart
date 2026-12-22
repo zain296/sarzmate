@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:sarzmate/app/responsive/content_width.dart';
-import 'validators.dart';
 import 'package:sarzmate/app/widgets/auth_field.dart';
+import 'package:sarzmate/app/widgets/common.dart';
+import 'package:sarzmate/core/services.dart';
+import 'package:sarzmate/data/repositories/auth_repository.dart';
+import 'package:sarzmate/features/auth/validators.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -22,7 +25,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  // Fake for Part 1: waits a moment, then shows the confirmation.
   Future<void> _send() async {
     if (_loading) return;
 
@@ -31,12 +33,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (error != null) return;
 
     setState(() => _loading = true);
-    await Future.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _sent = true;
-    });
+    try {
+      await authRepository.sendPasswordReset(_email.text);
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _sent = true;
+      });
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _emailError = e.message;
+      });
+    }
   }
 
   @override
@@ -76,7 +86,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   style: text.bodySmall,
                 ),
                 const SizedBox(height: 28),
-                if (_sent) _buildSent(scheme, text) else _buildForm(scheme, text),
+                if (_sent) _buildSent(scheme, text) else _buildForm(),
               ],
             ),
           ),
@@ -85,7 +95,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 
-  Widget _buildForm(ColorScheme scheme, TextTheme text) {
+  Widget _buildForm() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -101,25 +111,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           },
         ),
         const SizedBox(height: 16),
-        FilledButton(
+        PrimaryButton(
+          label: 'Send reset link',
+          loading: _loading,
           onPressed: _send,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: _loading
-              ? SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: scheme.onPrimary,
-            ),
-          )
-              : Text('Send reset link',
-              style: text.labelLarge?.copyWith(color: scheme.onPrimary)),
         ),
       ],
     );
@@ -153,16 +148,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton(
+        PrimaryButton(
+          label: 'Back to sign in',
           onPressed: () => Navigator.of(context).pop(),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: Text('Back to sign in',
-              style: text.labelLarge?.copyWith(color: scheme.onPrimary)),
         ),
       ],
     );

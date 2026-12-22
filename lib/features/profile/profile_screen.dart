@@ -8,6 +8,7 @@ import 'package:sarzmate/core/app_settings.dart';
 import 'package:sarzmate/core/connectivity_service.dart';
 import 'package:sarzmate/features/auth/login_screen.dart';
 import 'package:sarzmate/features/profile/profile_pages.dart';
+import 'package:sarzmate/core/services.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -16,9 +17,10 @@ class ProfileScreen extends StatelessWidget {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
 
-  void _signOut(BuildContext context) {
-    // Clear every screen and go back to Login.
-    Navigator.of(context).pushAndRemoveUntil(
+  Future<void> _signOut(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    await authRepository.signOut();
+    navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
           (route) => false,
     );

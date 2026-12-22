@@ -5,6 +5,7 @@ import 'package:sarzmate/features/home/date_label.dart';
 import 'package:sarzmate/features/home/widgets/continue_card.dart';
 import 'package:sarzmate/features/home/widgets/friends_section.dart';
 import 'package:sarzmate/features/home/widgets/quick_play_card.dart';
+import 'package:sarzmate/data/models/app_user.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -23,7 +24,7 @@ class HomeScreen extends StatelessWidget {
           children: [
             Text(dateLabel(DateTime.now()), style: text.labelSmall),
             const SizedBox(height: 8),
-            Text('Ready for your next move, Diya?', style: text.headlineMedium),
+            Text('Ready for your next move, ${CurrentUser.value?.firstName ?? 'friend'}?', style: text.headlineMedium),
             const SizedBox(height: 6),
             Text('Choose a mode and start playing.', style: text.bodySmall),
             const SizedBox(height: 16),
