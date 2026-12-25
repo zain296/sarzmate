@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/data/models/friend.dart';
 import 'package:sarzmate/features/game/game_screen.dart';

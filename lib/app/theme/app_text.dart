@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The SarzMate type scale, estimated from the design screenshots.
 /// Each design role is mapped onto one of Flutter's built-in text slots.

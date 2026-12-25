@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/core/game_clock.dart';
 import 'package:sarzmate/features/clock/clock_run_view.dart';
 import 'package:sarzmate/features/clock/clock_setup_view.dart';

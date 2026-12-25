@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Holds the current theme mode. Any screen can change it, and the app listens.
 class ThemeController {

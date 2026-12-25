@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sarzmate/app/theme/app_theme.dart';
 import 'package:sarzmate/app/theme/theme_controller.dart';
@@ -8,12 +8,10 @@ import 'package:sarzmate/features/splash/splash_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Connect to Supabase once, before the first screen. The saved login
-  // (session) is read from the phone here, so it works without internet.
   if (AppConfig.isConfigured) {
     await Supabase.initialize(
       url: AppConfig.supabaseUrl,
-      anonKey: AppConfig.supabaseKey,
+      publishableKey: AppConfig.supabaseKey,
     );
   }
 

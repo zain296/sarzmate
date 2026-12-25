@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One text field in the SarzMate auth style.
 class AuthField extends StatelessWidget {

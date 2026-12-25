@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../app/responsive/content_width.dart';
 import '../../app/widgets/sarz_logo.dart';
 import 'package:sarzmate/features/auth/login_form.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/theme/app_colors.dart';
 import 'package:sarzmate/core/chess_game.dart';
 import 'package:sarzmate/features/game/piece_image.dart';
