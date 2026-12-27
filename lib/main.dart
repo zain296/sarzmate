@@ -1,12 +1,30 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sarzmate/app/theme/app_theme.dart';
 import 'package:sarzmate/app/theme/theme_controller.dart';
 import 'package:sarzmate/core/app_config.dart';
+import 'package:sarzmate/core/app_settings.dart';
+import 'package:sarzmate/core/local_store.dart';
+import 'package:sarzmate/core/notifications_store.dart';
+import 'package:sarzmate/data/models/friend.dart';
+import 'package:sarzmate/data/models/match_record.dart';
+import 'package:sarzmate/data/models/puzzle_history.dart';
+import 'package:sarzmate/features/game/piece_image.dart';
 import 'package:sarzmate/features/splash/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await LocalStore.init();
+  ThemeController.load();
+  AppSettings.load();
+  MatchHistoryStore.load();
+  ActiveGameStore.load();
+  PuzzleHistory.load();
+  FriendsStore.load();
+  NotificationsStore.load();
+  unawaited(precachePieceSvgs());
 
   if (AppConfig.isConfigured) {
     await Supabase.initialize(
@@ -61,7 +79,7 @@ class _SetupNeededScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   'Start the app with your Supabase keys:\n\n'
-                      'flutter run --dart-define-from-file=env.json',
+                  'flutter run --dart-define-from-file=env.json',
                   textAlign: TextAlign.center,
                   style: text.bodyMedium,
                 ),

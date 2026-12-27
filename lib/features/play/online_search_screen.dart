@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/widgets/common.dart';
+import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/data/models/friend.dart';
 import 'package:sarzmate/features/game/game_screen.dart';
 
@@ -20,9 +21,9 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen>
   Timer? _timer;
   int? _countdown; // null = still searching, otherwise seconds until start
 
-  String get _opponent => widget.friend?.name ?? 'sara_knight';
+  String get _opponent => widget.friend?.name ?? 'Online Opponent';
   String get _opponentRating =>
-      fmtRating(widget.friend?.rating ?? 1265);
+      fmtRating(widget.friend?.rating ?? (CurrentUser.value?.rapidRating ?? 1200));
 
   @override
   void initState() {
@@ -52,17 +53,18 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen>
 
   void _startGame() {
     if (!mounted) return;
+    final user = CurrentUser.value;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => GameScreen(
           config: GameConfig(
             label: widget.friend == null ? 'RATED GAME' : 'FRIEND GAME',
             title: 'Online game',
-            whiteName: 'Diya',
-            whiteSub: '1,248',
+            whiteName: user?.firstName ?? 'You',
+            whiteSub: user != null ? '${user.rapidRating}' : 'Guest',
             blackName: _opponent,
             blackSub: _opponentRating,
-            vsBot: true, // fake opponent
+            vsBot: true,
             minutes: widget.minutes,
           ),
         ),
@@ -154,10 +156,17 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Column(children: [
-                    const InitialsBadge('Diya', size: 64, round: true),
+                    InitialsBadge(CurrentUser.value?.firstName ?? 'You',
+                        size: 64, round: true),
                     const SizedBox(height: 8),
-                    Text('Diya', style: text.titleMedium),
-                    Text('1,248', style: text.bodySmall),
+                    Text(CurrentUser.value?.firstName ?? 'You',
+                        style: text.titleMedium),
+                    Text(
+                      CurrentUser.value != null
+                          ? '${CurrentUser.value!.rapidRating}'
+                          : 'Guest',
+                      style: text.bodySmall,
+                    ),
                   ]),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),

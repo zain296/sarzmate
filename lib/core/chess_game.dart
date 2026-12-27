@@ -1,11 +1,15 @@
-import 'dart:math';
 import 'package:chess/chess.dart' show Chess;
 import 'package:flutter/foundation.dart';
+import 'package:sarzmate/core/chess_bot.dart';
 
 /// One chess game. Screens listen to it and redraw when it changes.
 class ChessGame extends ChangeNotifier {
-  ChessGame({String? fen, this.humanSide, this.botPlays = false})
-      : _startFen = fen,
+  ChessGame({
+    String? fen,
+    this.humanSide,
+    this.botPlays = false,
+    this.botLevel = 2,
+  })  : _startFen = fen,
         _chess = _create(fen);
 
   static Chess _create(String? fen) =>
@@ -17,8 +21,11 @@ class ChessGame extends ChangeNotifier {
   /// Which side the person may move: 'w', 'b', or null for both (practice).
   String? humanSide;
 
-  /// If true, the side the person does NOT control is played by a fake bot.
+  /// If true, the side the person does NOT control is played by the bot.
   final bool botPlays;
+
+  /// Difficulty 0..4 (Beginner .. Master).
+  final int botLevel;
 
   // What the board screen needs to draw.
   String? selected;
@@ -37,7 +44,8 @@ class ChessGame extends ChangeNotifier {
 
   bool _disposed = false;
   bool _botThinking = false;
-  final _random = Random();
+  String? _cachedFen;
+  List<List<String>>? _cachedBoard;
 
   // ---------- Reading the position ----------
 
@@ -51,7 +59,15 @@ class ChessGame extends ChangeNotifier {
 
   /// The board as 8 rows (rank 8 first) of 8 strings.
   /// Uppercase = white piece, lowercase = black.
-  List<List<String>> get board => parseBoard(fen);
+  List<List<String>> get board {
+    final currentFen = fen;
+    if (_cachedFen == currentFen && _cachedBoard != null) {
+      return _cachedBoard!;
+    }
+    _cachedFen = currentFen;
+    _cachedBoard = parseBoard(currentFen);
+    return _cachedBoard!;
+  }
 
   static List<List<String>> parseBoard(String fen) {
     final board = <List<String>>[];
@@ -145,6 +161,8 @@ class ChessGame extends ChangeNotifier {
 
   /// Pick the piece on [square] and work out where it can go.
   void select(String square) {
+    if (selected == square) return;
+    final hadSelection = selected != null || targets.isNotEmpty;
     selected = null;
     targets = [];
 
@@ -157,7 +175,9 @@ class ChessGame extends ChangeNotifier {
       }
     }
 
-    notifyListeners();
+    if (hadSelection || selected != null) {
+      notifyListeners();
+    }
   }
 
   /// The user dragged a piece and dropped it on [to].
@@ -259,7 +279,7 @@ class ChessGame extends ChangeNotifier {
   }
 
   /// Makes the move in the rules engine. Returns false if it was illegal.
-  bool _apply(String from, String to) {
+  bool _apply(String from, String to, {String promotion = 'q'}) {
     String? san;
 
     for (final m in _legalMovesFrom(from)) {
@@ -269,7 +289,7 @@ class ChessGame extends ChangeNotifier {
       }
     }
 
-    final ok = _chess.move({'from': from, 'to': to, 'promotion': 'q'});
+    final ok = _chess.move({'from': from, 'to': to, 'promotion': promotion});
 
     if (ok != true) return false;
 
@@ -295,29 +315,56 @@ class ChessGame extends ChangeNotifier {
     }
   }
 
-  /// Fake bot: waits a moment, then plays a random legal move.
-  void _scheduleBot() {
+  /// Evaluates material balance from White's perspective (+ = White ahead).
+  int materialBalance() {
+    const values = {
+      'P': 1,
+      'N': 3,
+      'B': 3,
+      'R': 5,
+      'Q': 9,
+      'p': -1,
+      'n': -3,
+      'b': -3,
+      'r': -5,
+      'q': -9,
+    };
+    var total = 0;
+    for (final row in board) {
+      for (final piece in row) {
+        if (piece.isNotEmpty) total += values[piece] ?? 0;
+      }
+    }
+    return total;
+  }
+
+  /// Computes and plays a bot move at [botLevel] after yielding a frame so
+  /// the human's move renders immediately with zero lag.
+  Future<void> _scheduleBot() async {
     if (_botThinking) return;
 
     _botThinking = true;
+    try {
+      final startFen = fen;
+      // Yield first so Flutter paints the human move immediately before thinking.
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+      if (_disposed || isOver || locked || _isMine(turn) || fen != startFen) {
+        return;
+      }
 
-    Future.delayed(const Duration(milliseconds: 700), () {
-      _botThinking = false;
+      final move = await ChessBot.pickMove(startFen, botLevel);
+      if (_disposed || isOver || locked || _isMine(turn) || fen != startFen) {
+        return;
+      }
+      if (move == null) return;
 
-      // Stay still while paused; resume() below kicks the bot again.
-      if (_disposed || isOver || locked || _isMine(turn)) return;
-
-      final list = _chess.moves({'verbose': true});
-
-      if (list.isEmpty) return;
-
-      final move = list[_random.nextInt(list.length)] as Map;
-
-      if (_apply(move['from'] as String, move['to'] as String)) {
+      if (_apply(move.from, move.to, promotion: move.promotion)) {
         _checkResult();
         notifyListeners();
       }
-    });
+    } finally {
+      _botThinking = false;
+    }
   }
 
   @override

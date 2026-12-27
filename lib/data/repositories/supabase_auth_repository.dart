@@ -1,19 +1,28 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sarzmate/core/app_log.dart';
 import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/data/repositories/auth_repository.dart';
 
-/// Accounts on Supabase (Auth + the `profiles` table).
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseClient get _db => Supabase.instance.client;
 
-  // ---------- Reading ----------
+  // --------------------------------------------------
+  // PROFILE
+  // --------------------------------------------------
 
-  /// Loads the profile row of [authUser] and publishes it as the current user.
   Future<AppUser> _loadProfile(User authUser) async {
-    final row =
-    await _db.from('profiles').select().eq('id', authUser.id).single();
-    final user = AppUser.fromProfile(row, email: authUser.email ?? '');
+    final row = await _db
+        .from('profiles')
+        .select()
+        .eq('id', authUser.id)
+        .single();
+
+    final user = AppUser.fromProfile(
+      row,
+      email: authUser.email ?? '',
+    );
+
     CurrentUser.user.value = user;
     return user;
   }
@@ -21,27 +30,112 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<AppUser?> restoreSession() async {
     final authUser = _db.auth.currentUser;
+
     if (authUser == null) return null;
 
     try {
       return await _loadProfile(authUser);
     } catch (e) {
-      // Probably no internet. The phone still has a valid login, so let the
-      // person in with basic details. (Phase 1: cache the profile instead.)
-      AppLog.d('Could not load profile, using saved login only: $e');
+      AppLog.d('Could not load profile: $e');
+
       final user = AppUser(
         id: authUser.id,
         email: authUser.email ?? '',
         username: 'player',
-        usernameSet: true,
-        fullName: (authUser.userMetadata?['full_name'] as String?) ?? '',
+        usernameSet: false,
+        fullName: '',
       );
+
       CurrentUser.user.value = user;
       return user;
     }
   }
 
-  // ---------- Signing in and up ----------
+  // --------------------------------------------------
+  // EMAIL OTP
+  // --------------------------------------------------
+
+  @override
+  Future<void> sendEmailOtp(String email) async {
+    try {
+      await _db.auth.signInWithOtp(
+        email: email.trim(),
+        shouldCreateUser: true,
+        emailRedirectTo:
+            kIsWeb ? Uri.base.origin : 'com.sarzmate.sarzmate://login-callback/',
+      );
+    } on AuthException catch (e) {
+      throw AuthFailure(_authMessage(e));
+    } catch (e) {
+      throw AuthFailure(_fallbackMessage(e));
+    }
+  }
+
+  @override
+  Future<AppUser> verifyEmailOtp({
+    required String email,
+    required String token,
+  }) async {
+    try {
+      final response = await _db.auth.verifyOTP(
+        email: email.trim(),
+        token: token.trim(),
+        type: OtpType.email,
+      );
+
+      final authUser = response.user;
+
+      if (authUser == null) {
+        throw const AuthFailure(
+          'Verification failed. Please try again.',
+        );
+      }
+
+      return await _loadProfile(authUser);
+    } on AuthFailure {
+      rethrow;
+    } on AuthException catch (e) {
+      throw AuthFailure(_authMessage(e));
+    } on PostgrestException catch (e) {
+      AppLog.d('Profile loading failed: ${e.message}');
+      throw const AuthFailure(
+        'Email verified, but your profile could not be loaded.',
+      );
+    } catch (e) {
+      throw AuthFailure(_fallbackMessage(e));
+    }
+  }
+
+  // --------------------------------------------------
+  // GOOGLE SIGN-IN
+  // --------------------------------------------------
+
+  @override
+  Future<void> signInWithGoogle() async {
+    try {
+      await _db.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: 'com.sarzmate.sarzmate://login-callback/',
+        queryParams: {
+          'prompt': 'select_account',
+        },
+      );
+    } on AuthException catch (e) {
+      throw AuthFailure(_authMessage(e));
+    } catch (e) {
+      throw AuthFailure(_fallbackMessage(e));
+    }
+  }
+
+  @override
+  Stream<bool> get signedInEvents => _db.auth.onAuthStateChange
+      .where((data) => data.event == AuthChangeEvent.signedIn)
+      .map((_) => true);
+
+  // --------------------------------------------------
+  // LEGACY PASSWORD AUTH
+  // Kept temporarily so existing screens still compile.
+  // --------------------------------------------------
 
   @override
   Future<AppUser> signIn({
@@ -49,20 +143,22 @@ class SupabaseAuthRepository implements AuthRepository {
     required String password,
   }) async {
     try {
-      final res = await _db.auth
-          .signInWithPassword(email: email.trim(), password: password);
-      final authUser = res.user;
+      final response = await _db.auth.signInWithPassword(
+        email: email.trim(),
+        password: password,
+      );
+
+      final authUser = response.user;
+
       if (authUser == null) {
-        throw const AuthFailure('Could not sign in. Please try again.');
+        throw const AuthFailure('Could not sign in.');
       }
+
       return await _loadProfile(authUser);
     } on AuthFailure {
       rethrow;
     } on AuthException catch (e) {
       throw AuthFailure(_authMessage(e));
-    } on PostgrestException catch (e) {
-      AppLog.d('Profile load failed: ${e.code} ${e.message}');
-      throw const AuthFailure('Signed in, but your profile could not be loaded.');
     } catch (e) {
       throw AuthFailure(_fallbackMessage(e));
     }
@@ -75,21 +171,21 @@ class SupabaseAuthRepository implements AuthRepository {
     required String password,
   }) async {
     try {
-      final res = await _db.auth.signUp(
+      final response = await _db.auth.signUp(
         email: email.trim(),
         password: password,
-        // The database trigger copies this into the new profile row.
         data: {'full_name': fullName.trim()},
       );
-      final authUser = res.user;
-      // No session yet = "Confirm email" is on, so they must check their inbox.
-      if (res.session == null || authUser == null) return null;
+
+      final authUser = response.user;
+
+      if (response.session == null || authUser == null) {
+        return null;
+      }
+
       return await _loadProfile(authUser);
     } on AuthException catch (e) {
       throw AuthFailure(_authMessage(e));
-    } on PostgrestException catch (e) {
-      AppLog.d('Profile load failed: ${e.code} ${e.message}');
-      throw const AuthFailure('Account created, but your profile could not be loaded.');
     } catch (e) {
       throw AuthFailure(_fallbackMessage(e));
     }
@@ -106,12 +202,20 @@ class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
+  // --------------------------------------------------
+  // USERNAME
+  // --------------------------------------------------
+
   @override
   Future<AppUser> chooseUsername(String username) async {
     final authUser = _db.auth.currentUser;
+
     if (authUser == null) {
-      throw const AuthFailure('You are signed out. Please sign in again.');
+      throw const AuthFailure(
+        'You are signed out. Please sign in again.',
+      );
     }
+
     try {
       final row = await _db
           .from('profiles')
@@ -119,73 +223,172 @@ class SupabaseAuthRepository implements AuthRepository {
           .eq('id', authUser.id)
           .select()
           .single();
-      final user = AppUser.fromProfile(row, email: authUser.email ?? '');
+
+      final user = AppUser.fromProfile(
+        row,
+        email: authUser.email ?? '',
+      );
+
       CurrentUser.user.value = user;
       return user;
     } on PostgrestException catch (e) {
       if (e.code == '23505') {
         throw const AuthFailure('That username is already taken.');
       }
+
       if (e.code == '23514') {
-        throw const AuthFailure('Use 3 to 20 letters, numbers or underscores.');
+        throw const AuthFailure(
+          'Use 3 to 20 letters, numbers or underscores.',
+        );
       }
+
       if (e.code == 'P0001') {
-        // Raised by our own database rule: a username can be set only once.
         throw AuthFailure(e.message);
       }
-      throw const AuthFailure('Could not save your username. Please try again.');
+
+      throw const AuthFailure(
+        'Could not save your username. Please try again.',
+      );
+    } catch (e) {
+      if (e is AuthFailure) rethrow;
+      throw AuthFailure(_fallbackMessage(e));
+    }
+  }
+
+  @override
+  Future<AppUser> completeSignupPassword({
+    required String fullName,
+    required String password,
+  }) async {
+    final authUser = _db.auth.currentUser;
+    if (authUser == null) {
+      throw const AuthFailure('Please verify your email first.');
+    }
+
+    try {
+      await _db.auth.updateUser(
+        UserAttributes(
+          password: password,
+          data: {'full_name': fullName.trim()},
+        ),
+      );
+
+      final row = await _db
+          .from('profiles')
+          .update({'full_name': fullName.trim()})
+          .eq('id', authUser.id)
+          .select()
+          .single();
+
+      final user = AppUser.fromProfile(row, email: authUser.email ?? '');
+      CurrentUser.user.value = user;
+      return user;
+    } on AuthException catch (e) {
+      throw AuthFailure(_authMessage(e));
+    } on PostgrestException catch (e) {
+      throw AuthFailure(e.message);
     } catch (e) {
       throw AuthFailure(_fallbackMessage(e));
     }
   }
 
   @override
+  Future<AppUser> updateFullName(String fullName) async {
+    final authUser = _db.auth.currentUser;
+    if (authUser == null) {
+      throw const AuthFailure('You are signed out. Please sign in again.');
+    }
+
+    try {
+      final row = await _db
+          .from('profiles')
+          .update({'full_name': fullName.trim()})
+          .eq('id', authUser.id)
+          .select()
+          .single();
+
+      final user = AppUser.fromProfile(row, email: authUser.email ?? '');
+      CurrentUser.user.value = user;
+      return user;
+    } on PostgrestException catch (e) {
+      throw AuthFailure(e.message);
+    } catch (e) {
+      throw AuthFailure(_fallbackMessage(e));
+    }
+  }
+
+  // --------------------------------------------------
+  // SIGN OUT
+  // --------------------------------------------------
+
+  @override
   Future<void> signOut() async {
     try {
       await _db.auth.signOut();
     } catch (_) {
-      // No internet: at least remove the login from this phone.
       try {
-        await _db.auth.signOut(scope: SignOutScope.local);
+        await _db.auth.signOut(
+          scope: SignOutScope.local,
+        );
       } catch (e) {
-        AppLog.d('Local sign out failed');
+        AppLog.d('Local sign out failed: $e');
       }
     }
+
     CurrentUser.user.value = null;
   }
 
-  // ---------- Friendly messages ----------
+  // --------------------------------------------------
+  // ERROR MESSAGES
+  // --------------------------------------------------
 
   String _authMessage(AuthException e) {
-    final m = e.message.toLowerCase();
-    if (m.contains('invalid login')) return 'Incorrect email or password.';
-    if (m.contains('email not confirmed')) {
-      return 'Please confirm your email first. Check your inbox.';
+    final message = e.message.toLowerCase();
+
+    if (message.contains('invalid login')) {
+      return 'Invalid login details. Please try again.';
     }
-    if (m.contains('already registered') || m.contains('already been registered')) {
+
+    if (message.contains('invalid') &&
+        message.contains('otp')) {
+      return 'Incorrect or expired verification code.';
+    }
+
+    if (message.contains('expired')) {
+      return 'Your verification code has expired. Request a new one.';
+    }
+
+    if (message.contains('already registered') ||
+        message.contains('already been registered')) {
       return 'An account with this email already exists.';
     }
-    if (m.contains('rate limit') || e.statusCode?.toString() == '429') {
-      return 'Too many attempts. Please wait a minute and try again.';
+
+    if (message.contains('rate limit') ||
+        e.statusCode == '429') {
+      return 'Too many attempts. Please wait and try again.';
     }
+
     if (_looksLikeNetworkError(e.toString())) {
       return 'No internet connection. Please check it and try again.';
     }
+
     return e.message;
   }
 
-  String _fallbackMessage(Object e) {
-    if (_looksLikeNetworkError(e.toString())) {
+  String _fallbackMessage(Object error) {
+    if (_looksLikeNetworkError(error.toString())) {
       return 'No internet connection. Please check it and try again.';
     }
+
     return 'Something went wrong. Please try again.';
   }
 
   bool _looksLikeNetworkError(String text) {
-    final t = text.toLowerCase();
-    return t.contains('socketexception') ||
-        t.contains('failed host lookup') ||
-        t.contains('clientexception') ||
-        t.contains('timeout');
+    final value = text.toLowerCase();
+
+    return value.contains('socketexception') ||
+        value.contains('failed host lookup') ||
+        value.contains('clientexception') ||
+        value.contains('timeout');
   }
 }

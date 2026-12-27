@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/responsive/content_width.dart';
 import 'package:sarzmate/app/widgets/common.dart';
+import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/features/game/game_screen.dart';
 
 class _Level {
@@ -35,6 +36,9 @@ class _AiSetupScreenState extends State<AiSetupScreen> {
         : (_color == 0 ? 'w' : 'b');
     final level = _levels[_level].name;
     final youWhite = side == 'w';
+    final user = CurrentUser.value;
+    final playerName = user?.firstName ?? 'You';
+    final playerSub = user != null ? '${user.rapidRating}' : 'Guest';
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -43,11 +47,12 @@ class _AiSetupScreenState extends State<AiSetupScreen> {
           config: GameConfig(
             label: 'VS COMPUTER',
             title: '$level bot',
-            whiteName: youWhite ? 'Diya' : 'SarzBot',
-            whiteSub: youWhite ? '1,248' : level,
-            blackName: youWhite ? 'SarzBot' : 'Diya',
-            blackSub: youWhite ? level : '1,248',
+            whiteName: youWhite ? playerName : 'SarzBot',
+            whiteSub: youWhite ? playerSub : level,
+            blackName: youWhite ? 'SarzBot' : playerName,
+            blackSub: youWhite ? level : playerSub,
             vsBot: true,
+            botLevel: _level,
             youSide: side,
           ),
         ),
@@ -102,11 +107,6 @@ class _AiSetupScreenState extends State<AiSetupScreen> {
                 options: const ['White', 'Black', 'Random'],
                 selected: _color,
                 onChanged: (i) => setState(() => _color = i),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Demo: until the real engine is connected (Phase 6), the bot plays random legal moves at every difficulty.',
-                style: text.bodySmall,
               ),
               const SizedBox(height: 16),
               PrimaryButton(

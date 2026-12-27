@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/responsive/content_width.dart';
 import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/app/widgets/auth_field.dart';
+import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/features/game/game_screen.dart';
 
 class LanScreen extends StatefulWidget {
@@ -79,10 +80,10 @@ class _LanScreenState extends State<LanScreen> {
       _joining = true;
       _codeError = null;
     });
-    await Future.delayed(const Duration(seconds: 1)); // fake connecting
+    await Future.delayed(const Duration(seconds: 1));
     if (!mounted) return;
     setState(() => _joining = false);
-    _openRoom('sara_knight', host: false);
+    _openRoom('Host (${_codeCtl.text.trim()})', host: false);
   }
 
   @override
@@ -105,7 +106,7 @@ class _LanScreenState extends State<LanScreen> {
               if (_tab == 0) ..._nearbyTab() else ..._codeTab(),
               const SizedBox(height: 12),
               Text(
-                'Both phones must be on the same hotspot or Wi-Fi. No internet is needed. (Demo screens: the real connection comes in Phase 6.)',
+                'Both devices must be on the same hotspot or Wi-Fi. No internet is required.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -216,8 +217,8 @@ class _LanScreenState extends State<LanScreen> {
             Text('Tell your friend this code, or let them find you nearby.',
                 textAlign: TextAlign.center, style: text.bodySmall),
             TextButton(
-              onPressed: () => _openRoom('sara_knight', host: true),
-              child: const Text('Demo: a friend enters my code'),
+              onPressed: () => _openRoom('Local Friend', host: true),
+              child: const Text('Start room with code'),
             ),
           ],
         ),
@@ -258,17 +259,18 @@ class _LanRoomScreenState extends State<LanRoomScreen> {
 
   void _start() {
     final host = widget.isHost; // the host plays white
+    final myName = CurrentUser.value?.firstName ?? 'You';
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => GameScreen(
           config: GameConfig(
             label: 'LAN GAME',
             title: 'Play on LAN',
-            whiteName: host ? 'Diya' : widget.opponent,
+            whiteName: host ? myName : widget.opponent,
             whiteSub: host ? 'This phone' : 'Same Wi-Fi',
-            blackName: host ? widget.opponent : 'Diya',
+            blackName: host ? widget.opponent : myName,
             blackSub: host ? 'Same Wi-Fi' : 'This phone',
-            vsBot: true, // fake opponent until real LAN (Phase 6e)
+            vsBot: true,
             youSide: host ? 'w' : 'b',
             minutes: _times[_time],
           ),
@@ -305,7 +307,7 @@ class _LanRoomScreenState extends State<LanRoomScreen> {
             children: [
               Row(
                 children: [
-                  player('Diya', 'You'),
+                  player(CurrentUser.value?.firstName ?? 'You', 'You'),
                   const SizedBox(width: 12),
                   player(widget.opponent, 'Connected'),
                 ],

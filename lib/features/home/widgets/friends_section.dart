@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/theme/app_colors.dart';
 import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/core/connectivity_service.dart';
+import 'package:sarzmate/core/notifications_store.dart';
 import 'package:sarzmate/data/models/friend.dart';
 import 'package:sarzmate/features/friends/add_friend_screen.dart';
 import 'package:sarzmate/features/play/online_setup_screen.dart';
@@ -20,7 +21,11 @@ class FriendsSection extends StatelessWidget {
           const SnackBar(content: Text('Challenging friends needs internet.')));
       return;
     }
-    // Same flow as normal matchmaking: choose a time, then wait for them.
+    NotificationsStore.push(
+      title: 'Challenge sent',
+      body: 'Invited @${f.name} to a match.',
+      kind: NotificationKind.friend,
+    );
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => OnlineSetupScreen(friend: f)),
     );
@@ -44,7 +49,6 @@ class FriendsSection extends StatelessWidget {
             ),
           ],
         ),
-        // A search-looking bar that opens the search screen.
         AppCard(
           onTap: () => _openAdd(context),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -61,10 +65,14 @@ class FriendsSection extends StatelessWidget {
           valueListenable: FriendsStore.friends,
           builder: (context, list, _) {
             if (list.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text('No friends yet. Search above to add one.',
-                    style: text.bodySmall),
+              return AppCard(
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    'No friends added yet. Search by username above to add players.',
+                    style: text.bodySmall,
+                  ),
+                ),
               );
             }
             return AppCard(
@@ -104,9 +112,10 @@ class FriendsSection extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(list[i].name, style: text.titleMedium),
+                                Text('@${list[i].name}',
+                                    style: text.titleMedium),
                                 Text(
-                                  '${fmtRating(list[i].rating)} · ${list[i].online ? 'Online' : 'Offline'}',
+                                  'Rating ${fmtRating(list[i].rating)}',
                                   style: text.bodySmall,
                                 ),
                               ],
@@ -116,9 +125,16 @@ class FriendsSection extends StatelessWidget {
                             onPressed: () => _challenge(context, list[i]),
                             style: FilledButton.styleFrom(
                               minimumSize: const Size(0, 36),
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
                             ),
                             child: Text('Challenge', style: text.labelMedium),
+                          ),
+                          IconButton(
+                            tooltip: 'Remove friend',
+                            icon: Icon(Icons.close,
+                                size: 18, color: text.bodySmall?.color),
+                            onPressed: () => FriendsStore.remove(list[i].name),
                           ),
                         ],
                       ),

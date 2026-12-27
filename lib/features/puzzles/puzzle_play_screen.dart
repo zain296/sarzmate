@@ -3,7 +3,9 @@ import 'package:sarzmate/app/responsive/board_size.dart';
 import 'package:sarzmate/app/responsive/content_width.dart';
 import 'package:sarzmate/app/theme/app_colors.dart';
 import 'package:sarzmate/app/widgets/common.dart';
+import 'package:sarzmate/core/app_sound.dart';
 import 'package:sarzmate/core/chess_game.dart';
+import 'package:sarzmate/core/notifications_store.dart';
 import 'package:sarzmate/data/models/puzzle.dart';
 import 'package:sarzmate/data/models/puzzle_history.dart';
 import 'package:sarzmate/features/game/board_view.dart';
@@ -11,7 +13,8 @@ import 'package:sarzmate/features/game/board_view.dart';
 enum _Fb { ready, right, wrong, hint, solved }
 
 class PuzzlePlayScreen extends StatefulWidget {
-  const PuzzlePlayScreen({super.key});
+  const PuzzlePlayScreen({super.key, this.puzzles = samplePuzzles});
+  final List<Puzzle> puzzles;
 
   @override
   State<PuzzlePlayScreen> createState() => _PuzzlePlayScreenState();
@@ -25,13 +28,15 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
   bool _recorded = false; // has this puzzle been written to the history?
   _Fb _fb = _Fb.ready;
 
-  Puzzle get _puzzle => samplePuzzles[_index];
+  List<Puzzle> get _pool =>
+      widget.puzzles.isEmpty ? samplePuzzles : widget.puzzles;
+  Puzzle get _puzzle => _pool[_index];
   String get _side => _puzzle.fen.split(' ')[1]; // who must move
 
   @override
   void initState() {
     super.initState();
-    game = ChessGame(fen: samplePuzzles[0].fen);
+    game = ChessGame(fen: _pool[0].fen);
     game.onHumanMove = _onMove;
     _load(0);
   }
@@ -45,12 +50,15 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
   void _record(PuzzleOutcome outcome) {
     if (_recorded) return;
     _recorded = true;
-    PuzzleHistory.add(PuzzleAttempt(
-      theme: _puzzle.theme,
-      rating: _puzzle.rating,
-      outcome: outcome,
-      when: DateTime.now(),
-    ));
+    PuzzleHistory.add(
+      PuzzleAttempt(
+        theme: _puzzle.theme,
+        rating: _puzzle.rating,
+        outcome: outcome,
+        when: DateTime.now(),
+      ),
+      currentStreak: _streak,
+    );
   }
 
   void _load(int i) {
@@ -70,26 +78,34 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
       _step++;
       if (_step >= _puzzle.solution.length) {
         game.humanSide = ''; // matches no side, so the board locks
-        _record(PuzzleOutcome.solved); // ignored if you already failed it
-        setState(() {
-          _fb = _Fb.solved;
-          _streak++;
-        });
+        _streak++;
+        _record(PuzzleOutcome.solved);
+        AppSound.end();
+        if (_streak == 3 || _streak == 5 || _streak == 10) {
+          NotificationsStore.push(
+            title: '$_streak puzzle streak!',
+            body: 'You solved $_streak tactical puzzles in a row.',
+            kind: NotificationKind.puzzle,
+          );
+        }
+        setState(() => _fb = _Fb.solved);
         return;
       }
       final reply = _puzzle.solution[_step];
       _step++;
+      AppSound.move();
       setState(() => _fb = _Fb.right);
-      Future.delayed(const Duration(milliseconds: 400), () {
-        if (mounted) game.playUci(reply);
+      Future.delayed(const Duration(milliseconds: 350), () {
+        if (mounted) {
+          game.playUci(reply);
+          AppSound.move();
+        }
       });
     } else {
       game.undo(); // take the wrong move back
-      _record(PuzzleOutcome.failed); // the first wrong move counts as a fail
-      setState(() {
-        _fb = _Fb.wrong;
-        _streak = 0;
-      });
+      _streak = 0;
+      _record(PuzzleOutcome.failed);
+      setState(() => _fb = _Fb.wrong);
     }
   }
 
@@ -101,7 +117,7 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
 
   void _next() {
     _record(PuzzleOutcome.skipped); // ignored if already recorded
-    _load((_index + 1) % samplePuzzles.length);
+    _load((_index + 1) % _pool.length);
   }
 
   @override
@@ -109,9 +125,7 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text('Puzzle ${_index + 1} of ${samplePuzzles.length}')),
-      // No scrolling: the board takes the free space, in the middle, as wide
-      // as the screen. The text above and the buttons below stay visible.
+      appBar: AppBar(title: Text('Puzzle ${_index + 1} of ${_pool.length}')),
       body: SafeArea(
         top: false,
         child: Column(
@@ -168,9 +182,10 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: PrimaryButton(
-                              label: 'Next',
-                              icon: Icons.arrow_forward,
-                              onPressed: _next),
+                            label: 'Next',
+                            icon: Icons.arrow_forward,
+                            onPressed: _next,
+                          ),
                         ),
                       ],
                     ),
@@ -186,11 +201,27 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
 
   Widget _feedback(TextTheme text) {
     final (IconData icon, Color color, String message) = switch (_fb) {
-      _Fb.ready => (Icons.touch_app_outlined, Colors.grey, 'Your move. Drag a piece, or tap it and then a square.'),
-      _Fb.right => (Icons.check_circle_outline, AppColors.success, 'Correct! Keep going.'),
+      _Fb.ready => (
+          Icons.touch_app_outlined,
+          Colors.grey,
+          'Your move. Drag a piece, or tap it and then a square.',
+        ),
+      _Fb.right => (
+          Icons.check_circle_outline,
+          AppColors.success,
+          'Correct! Keep going.',
+        ),
       _Fb.wrong => (Icons.close, AppColors.lossRed, 'Not quite. Try again.'),
-      _Fb.hint => (Icons.lightbulb_outline, AppColors.amber, 'Hint: move the highlighted piece.'),
-      _Fb.solved => (Icons.emoji_events_outlined, AppColors.success, 'Puzzle solved! Tap Next for another.'),
+      _Fb.hint => (
+          Icons.lightbulb_outline,
+          AppColors.amber,
+          'Hint: move the highlighted piece.',
+        ),
+      _Fb.solved => (
+          Icons.emoji_events_outlined,
+          AppColors.success,
+          'Puzzle solved! Tap Next for another.',
+        ),
     };
 
     return Container(
@@ -198,14 +229,18 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Text(message, style: text.bodySmall)),
+          Icon(icon, color: color, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: text.bodyMedium?.copyWith(color: color),
+            ),
+          ),
         ],
       ),
     );

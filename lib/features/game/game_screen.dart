@@ -6,6 +6,8 @@ import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/core/app_sound.dart';
 import 'package:sarzmate/core/chess_game.dart';
 import 'package:sarzmate/core/game_clock.dart';
+import 'package:sarzmate/core/notifications_store.dart';
+import 'package:sarzmate/data/models/match_record.dart';
 import 'package:sarzmate/features/game/board_view.dart';
 import 'package:sarzmate/features/game/piece_image.dart';
 
@@ -19,7 +21,8 @@ class GameConfig {
     required this.blackName,
     required this.blackSub,
     this.practice = false, // one person moves both sides
-    this.vsBot = false, // the other side is the (fake) opponent
+    this.vsBot = false, // the other side is played by the bot
+    this.botLevel = 2,
     this.youSide = 'w',
     this.minutes = 0, // 0 = no clock
     this.increment = 0,
@@ -34,6 +37,7 @@ class GameConfig {
   final String blackSub;
   final bool practice;
   final bool vsBot;
+  final int botLevel;
   final String youSide;
   final int minutes;
   final int increment;
@@ -77,6 +81,7 @@ class _GameScreenState extends State<GameScreen> {
       fen: cfg.startFen,
       humanSide: cfg.practice ? null : cfg.youSide,
       botPlays: cfg.vsBot,
+      botLevel: cfg.botLevel,
     );
     // If you play black, show the board from black's side.
     game.flipped = !cfg.practice && cfg.youSide == 'b';
@@ -107,17 +112,43 @@ class _GameScreenState extends State<GameScreen> {
   // ---------- Reacting to the game ----------
 
   void _onGameChanged() {
-    // A new move on the board -> a move sound.
-    if (game.sans.length > _soundPly) AppSound.move();
+    // A new move on the board -> a relaxing move or capture sound.
+    if (game.sans.length > _soundPly) {
+      final lastSan = game.sans.last;
+      if (lastSan.contains('x')) {
+        AppSound.capture();
+      } else {
+        AppSound.move();
+      }
+      if (!game.isOver && !cfg.practice && game.sans.isNotEmpty) {
+        ActiveGameStore.save(SavedGame(
+          label: cfg.label,
+          title: cfg.title,
+          whiteName: cfg.whiteName,
+          whiteSub: cfg.whiteSub,
+          blackName: cfg.blackName,
+          blackSub: cfg.blackSub,
+          fen: game.fen,
+          youSide: cfg.youSide,
+          vsBot: cfg.vsBot,
+          botLevel: cfg.botLevel,
+          minutes: cfg.minutes,
+          increment: cfg.increment,
+          moveCount: game.sans.length,
+        ));
+      }
+    }
     _soundPly = game.sans.length;
 
     if (game.isOver) {
       _clock?.pause();
       _abortTimer?.cancel();
       _abort.value = null;
+      ActiveGameStore.clear();
       if (!_sheetShown) {
         _sheetShown = true;
         AppSound.end();
+        _recordCompletedMatch();
         // Wait until this frame is finished before opening a sheet.
         WidgetsBinding.instance.addPostFrameCallback((_) {
           // Check again: a Rematch may have restarted the game meanwhile.
@@ -230,9 +261,73 @@ class _GameScreenState extends State<GameScreen> {
     if (ok == true) _resign();
   }
 
+  void _recordCompletedMatch() {
+    if (_aborted || cfg.practice || game.sans.isEmpty) return;
+    final resText = (game.result ?? '').toLowerCase();
+    if (resText.contains('aborted')) return;
+
+    final youWhite = cfg.youSide == 'w';
+    final opponent = youWhite ? cfg.blackName : cfg.whiteName;
+
+    late final MatchResult result;
+    if (resText.contains('draw') || resText.contains('stalemate')) {
+      result = MatchResult.draw;
+    } else if ((youWhite && resText.contains('white wins')) ||
+        (!youWhite && resText.contains('black wins'))) {
+      result = MatchResult.won;
+    } else {
+      result = MatchResult.lost;
+    }
+
+    final timeLabel = cfg.minutes > 0 ? '${cfg.minutes} min' : 'Untimed';
+    final mode = switch (cfg.label) {
+      'VS COMPUTER' => 'AI Bot',
+      'LAN GAME' => 'LAN',
+      _ => 'Match',
+    };
+
+    MatchHistoryStore.add(MatchRecord(
+      opponent: opponent,
+      mode: mode,
+      timeLabel: timeLabel,
+      result: result,
+      ratingChange: 0,
+      playedAt: DateTime.now(),
+      moves: List<String>.from(game.sans),
+    ));
+
+    final outcomeTitle = switch (result) {
+      MatchResult.won => 'Victory vs $opponent',
+      MatchResult.lost => 'Match finished vs $opponent',
+      MatchResult.draw => 'Draw vs $opponent',
+    };
+    NotificationsStore.push(
+      title: outcomeTitle,
+      body: game.result ?? '$mode ($timeLabel)',
+      kind: NotificationKind.game,
+    );
+  }
+
   void _offerDraw() {
-    ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Draw offer sent. Opponent declined (demo).')));
+    if (game.isOver) return;
+    if (cfg.practice) {
+      game.endWith('Draw by agreement.');
+      return;
+    }
+    if (cfg.vsBot) {
+      // Bot evaluates material from its own perspective (+ = bot ahead).
+      final whiteMat = game.materialBalance();
+      final botAdvantage = cfg.youSide == 'w' ? -whiteMat : whiteMat;
+      if (botAdvantage <= 0 && game.sans.length >= 20) {
+        game.endWith('Draw by agreement.');
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Opponent declined the draw offer.')),
+      );
+      return;
+    }
+    game.endWith('Draw by agreement.');
   }
 
   void _togglePause() {

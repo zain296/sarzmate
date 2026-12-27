@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/responsive/content_width.dart';
 import 'package:sarzmate/app/theme/app_colors.dart';
-import 'package:sarzmate/app/widgets/common.dart';
-import 'package:sarzmate/features/auth/login_screen.dart';
 import 'package:sarzmate/app/widgets/auth_field.dart';
+import 'package:sarzmate/app/widgets/common.dart';
+import 'package:sarzmate/core/services.dart';
+import 'package:sarzmate/data/models/app_user.dart';
+import 'package:sarzmate/data/repositories/auth_repository.dart';
+import 'package:sarzmate/features/auth/login_screen.dart';
 
 /// Shared frame: app bar + scrolling, centered content.
 class _Page extends StatelessWidget {
@@ -36,15 +39,13 @@ Widget _labeled(BuildContext context, String label, Widget field) {
     padding: const EdgeInsets.only(bottom: 14),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [Text(label, style: text.bodySmall), const SizedBox(height: 6), field],
+      children: [
+        Text(label, style: text.bodySmall),
+        const SizedBox(height: 6),
+        field,
+      ],
     ),
   );
-}
-
-void _saved(BuildContext context) {
-  ScaffoldMessenger.of(context)
-      .showSnackBar(const SnackBar(content: Text('Saved (demo)')));
-  Navigator.of(context).pop();
 }
 
 // ---------------------------------------------------------------------------
@@ -57,7 +58,15 @@ class PersonalInfoScreen extends StatefulWidget {
 }
 
 class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
-  final _name = TextEditingController(text: 'Diya');
+  late final TextEditingController _name;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: CurrentUser.value?.fullName ?? '');
+  }
 
   @override
   void dispose() {
@@ -65,13 +74,57 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     super.dispose();
   }
 
+  Future<void> _save() async {
+    if (_saving) return;
+    final trimmed = _name.text.trim();
+    if (trimmed.isEmpty) {
+      setState(() => _error = 'Enter your name');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    try {
+      await authRepository.updateFullName(trimmed);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Profile updated')));
+      Navigator.of(context).pop();
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e.message;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final user = CurrentUser.value;
+    final username = user?.username ?? 'player';
+    final playerCode =
+        (user?.playerCode.isNotEmpty ?? false) ? user!.playerCode : 'Pending';
+
     return _Page(
       title: 'Personal information',
       children: [
-        _labeled(context, 'Full name', AuthField(controller: _name, hint: 'Full name')),
+        _labeled(
+          context,
+          'Full name',
+          AuthField(
+            controller: _name,
+            hint: 'Full name',
+            errorText: _error,
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+          ),
+        ),
         // The username is shown but locked: it is set once and never edited.
         _labeled(
           context,
@@ -80,17 +133,23 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Row(
               children: [
-                Expanded(child: Text('@diya_mate', style: text.bodyMedium)),
+                Expanded(child: Text('@$username', style: text.bodyMedium)),
                 Icon(Icons.lock_outline, size: 16, color: text.bodySmall?.color),
               ],
             ),
           ),
         ),
-        Text("Your username can't be changed once it is set.",
-            style: text.bodySmall),
+        Text(
+          "Your username can't be changed once it is set.",
+          style: text.bodySmall,
+        ),
         const SizedBox(height: 14),
-        _labeled(context, 'Player ID', const Text('SM-482917')),
-        PrimaryButton(label: 'Save changes', onPressed: () => _saved(context)),
+        _labeled(context, 'Player ID', Text(playerCode)),
+        PrimaryButton(
+          label: 'Save changes',
+          loading: _saving,
+          onPressed: _save,
+        ),
       ],
     );
   }
@@ -98,24 +157,14 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
 
 // ---------------------------------------------------------------------------
 
-class EmailScreen extends StatefulWidget {
+class EmailScreen extends StatelessWidget {
   const EmailScreen({super.key});
 
   @override
-  State<EmailScreen> createState() => _EmailScreenState();
-}
-
-class _EmailScreenState extends State<EmailScreen> {
-  final _email = TextEditingController(text: 'diya@gmail.com');
-
-  @override
-  void dispose() {
-    _email.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final email = CurrentUser.value?.email ?? '';
+
     return _Page(
       title: 'Email address',
       children: [
@@ -124,12 +173,25 @@ class _EmailScreenState extends State<EmailScreen> {
         _labeled(
           context,
           'Email',
-          AuthField(
-              controller: _email,
-              hint: 'Email address',
-              keyboardType: TextInputType.emailAddress),
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    email.isNotEmpty ? email : 'Not available',
+                    style: text.bodyMedium,
+                  ),
+                ),
+                Icon(Icons.lock_outline, size: 16, color: text.bodySmall?.color),
+              ],
+            ),
+          ),
         ),
-        PrimaryButton(label: 'Save email', onPressed: () => _saved(context)),
+        Text(
+          'Your email is managed by your sign-in provider.',
+          style: text.bodySmall,
+        ),
       ],
     );
   }
@@ -137,30 +199,63 @@ class _EmailScreenState extends State<EmailScreen> {
 
 // ---------------------------------------------------------------------------
 
-class PrivacyScreen extends StatelessWidget {
+class PrivacyScreen extends StatefulWidget {
   const PrivacyScreen({super.key});
 
-  Future<void> _confirmDelete(BuildContext context) async {
+  @override
+  State<PrivacyScreen> createState() => _PrivacyScreenState();
+}
+
+class _PrivacyScreenState extends State<PrivacyScreen> {
+  bool _sendingReset = false;
+
+  Future<void> _sendPasswordReset() async {
+    final email = CurrentUser.value?.email ?? '';
+    if (email.isEmpty || _sendingReset) return;
+
+    setState(() => _sendingReset = true);
+    try {
+      await authRepository.sendPasswordReset(email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Password reset link sent to $email')),
+      );
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _sendingReset = false);
+    }
+  }
+
+  Future<void> _confirmSignOutAndDelete(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Delete account?'),
-        content: const Text('This removes your profile, rating and games. It cannot be undone.'),
+        title: const Text('Sign out & clear session?'),
+        content: const Text(
+          'To permanently delete your account data, contact support@sarzmate.app. '
+          'Continuing here will sign you out of this device.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Delete')),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sign out'),
+          ),
         ],
       ),
     );
     if (ok == true && context.mounted) {
-      // Demo: just go back to Login.
+      await authRepository.signOut();
+      if (!context.mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
-            (route) => false,
+        (route) => false,
       );
     }
   }
@@ -168,17 +263,31 @@ class PrivacyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final email = CurrentUser.value?.email ?? 'Not signed in';
+
     return _Page(
       title: 'Privacy & security',
       children: [
         AppCard(
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Change password (demo)'))),
+          onTap: _sendingReset ? null : _sendPasswordReset,
           child: Row(
             children: [
               const IconBox(Icons.lock_outline, size: 36),
               const SizedBox(width: 12),
-              Expanded(child: Text('Change password', style: text.titleMedium)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Reset password', style: text.titleMedium),
+                    Text(
+                      _sendingReset
+                          ? 'Sending reset link...'
+                          : 'Send a password reset email',
+                      style: text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
               const Icon(Icons.chevron_right),
             ],
           ),
@@ -193,8 +302,8 @@ class PrivacyScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Connected account', style: text.titleMedium),
-                    Text('Google · diya@gmail.com', style: text.bodySmall),
+                    Text('Signed-in account', style: text.titleMedium),
+                    Text(email, style: text.bodySmall),
                   ],
                 ),
               ),
@@ -203,7 +312,7 @@ class PrivacyScreen extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         OutlinedButton.icon(
-          onPressed: () => _confirmDelete(context),
+          onPressed: () => _confirmSignOutAndDelete(context),
           icon: const Icon(Icons.delete_outline),
           label: const Text('Delete account'),
           style: OutlinedButton.styleFrom(
@@ -245,14 +354,18 @@ class _LanguageScreenState extends State<LanguageScreen> {
             child: Row(
               children: [
                 Expanded(child: Text(_languages[i], style: text.titleMedium)),
-                if (i == _selected) Icon(Icons.check_circle, color: scheme.primary),
+                if (i == _selected)
+                  Icon(Icons.check_circle, color: scheme.primary),
               ],
             ),
           ),
           const SizedBox(height: 8),
         ],
         const SizedBox(height: 8),
-        Text('Demo: translations are added later.', style: text.bodySmall),
+        Text(
+          'English is currently active. Additional translations coming soon.',
+          style: text.bodySmall,
+        ),
       ],
     );
   }
@@ -265,8 +378,14 @@ class HelpScreen extends StatelessWidget {
 
   static const _faqs = [
     ('Is SarzMate free?', 'Yes. Playing, puzzles and the clock are free.'),
-    ('Can I play without internet?', 'Yes. Bots, practice, puzzles, the clock and LAN play work offline.'),
-    ('How is my rating calculated?', 'Online games use a FIDE-style Elo formula. Bot and LAN games are not rated.'),
+    (
+      'Can I play without internet?',
+      'Yes. Bots, practice, puzzles, the clock and LAN play work offline.'
+    ),
+    (
+      'How is my rating calculated?',
+      'Online games use a FIDE-style Elo formula. Bot and LAN games are not rated.'
+    ),
   ];
 
   @override
@@ -304,7 +423,7 @@ class HelpScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Contact us', style: text.titleMedium),
-                    Text('support@sarzmate.app (placeholder)', style: text.bodySmall),
+                    Text('support@sarzmate.app', style: text.bodySmall),
                   ],
                 ),
               ),

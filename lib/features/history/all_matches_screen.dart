@@ -19,57 +19,64 @@ class _AllMatchesScreenState extends State<AllMatchesScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
 
-    // Keep only the games that match the chosen filter.
-    final shown = fakeMatches.where((m) {
-      switch (_filter) {
-        case 1:
-          return m.result == MatchResult.won;
-        case 2:
-          return m.result == MatchResult.lost;
-        case 3:
-          return m.result == MatchResult.draw;
-        default:
-          return true;
-      }
-    }).toList();
-
     return Scaffold(
       appBar: AppBar(title: const Text('All matches')),
       body: ContentWidth(
         maxWidth: 560,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: SegmentedChoice(
-                options: const ['All', 'Won', 'Lost', 'Draw'],
-                selected: _filter,
-                onChanged: (i) => setState(() => _filter = i),
-              ),
-            ),
-            Expanded(
-              child: shown.isEmpty
-                  ? Center(child: Text('No games here yet', style: text.bodyMedium))
-              // ListView.builder only builds the rows you can see.
-                  : ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                itemCount: shown.length,
-                itemBuilder: (context, i) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: AppCard(
-                    padding: EdgeInsets.zero,
-                    child: MatchRow(
-                      match: shown[i],
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) => MatchDetailScreen(match: shown[i])),
-                      ),
-                    ),
+        child: ValueListenableBuilder<List<MatchRecord>>(
+          valueListenable: MatchHistoryStore.matches,
+          builder: (context, all, _) {
+            final shown = all.where((m) {
+              switch (_filter) {
+                case 1:
+                  return m.result == MatchResult.won;
+                case 2:
+                  return m.result == MatchResult.lost;
+                case 3:
+                  return m.result == MatchResult.draw;
+                default:
+                  return true;
+              }
+            }).toList();
+
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SegmentedChoice(
+                    options: const ['All', 'Won', 'Lost', 'Draw'],
+                    selected: _filter,
+                    onChanged: (i) => setState(() => _filter = i),
                   ),
                 ),
-              ),
-            ),
-          ],
+                Expanded(
+                  child: shown.isEmpty
+                      ? Center(
+                          child: Text('No games here yet', style: text.bodyMedium),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          itemCount: shown.length,
+                          itemBuilder: (context, i) => Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: AppCard(
+                              padding: EdgeInsets.zero,
+                              child: MatchRow(
+                                match: shown[i],
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        MatchDetailScreen(match: shown[i]),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/core/connectivity_service.dart';
+import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/features/game/game_screen.dart';
 import 'package:sarzmate/features/play/ai_setup_screen.dart';
 import 'package:sarzmate/features/play/lan_screen.dart';
@@ -56,21 +57,24 @@ class QuickPlayCard extends StatelessWidget {
               icon: Icons.grid_view_rounded,
               title: 'Play by yourself',
               caption: 'Practice moves for both sides',
-              onTap: () => _open(
-                context,
-                const GameScreen(
-                  config: GameConfig(
-                    label: 'SELF PRACTICE',
-                    title: 'Practice board',
-                    whiteName: 'Diya',
-                    whiteSub: '1,248',
-                    blackName: 'Black side',
-                    blackSub: 'Move either color',
-                    practice: true,
-                    minutes: 10,
+              onTap: () {
+                final user = CurrentUser.value;
+                _open(
+                  context,
+                  GameScreen(
+                    config: GameConfig(
+                      label: 'SELF PRACTICE',
+                      title: 'Practice board',
+                      whiteName: user?.firstName ?? 'You',
+                      whiteSub: user != null ? '${user.rapidRating}' : 'Guest',
+                      blackName: 'Black side',
+                      blackSub: 'Move either color',
+                      practice: true,
+                      minutes: 10,
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
             const SizedBox(height: 10),
             _ModeTile(
