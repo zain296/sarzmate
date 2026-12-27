@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/responsive/content_width.dart';
+import 'package:sarzmate/app/theme/app_colors.dart';
 import 'package:sarzmate/core/connectivity_service.dart';
+import 'package:sarzmate/data/models/app_user.dart';
+import 'package:sarzmate/data/models/puzzle_history.dart';
 import 'package:sarzmate/features/home/date_label.dart';
 import 'package:sarzmate/features/home/widgets/continue_card.dart';
 import 'package:sarzmate/features/home/widgets/friends_section.dart';
 import 'package:sarzmate/features/home/widgets/quick_play_card.dart';
-import 'package:sarzmate/data/models/app_user.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -22,11 +24,54 @@ class HomeScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(dateLabel(DateTime.now()), style: text.labelSmall),
-            const SizedBox(height: 8),
-            Text('Ready for your next move, ${CurrentUser.value?.firstName ?? 'friend'}?', style: text.headlineMedium),
-            const SizedBox(height: 6),
-            Text('Choose a mode and start playing.', style: text.bodySmall),
+            // Hero welcome card with live ratings strip
+            ValueListenableBuilder<AppUser?>(
+              valueListenable: CurrentUser.user,
+              builder: (context, user, _) {
+                final name = user?.firstName ?? 'Player';
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: AppColors.gamePanel,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        dateLabel(DateTime.now()),
+                        style: text.labelSmall?.copyWith(color: Colors.white60),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Ready to play, $name?',
+                        style: text.headlineMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          _statPill('Rapid', '${user?.rapidRating ?? 1200}', text),
+                          const SizedBox(width: 8),
+                          _statPill('Blitz', '${user?.blitzRating ?? 1200}', text),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ValueListenableBuilder<int>(
+                              valueListenable: PuzzleHistory.bestStreak,
+                              builder: (_, streak, _) =>
+                                  _statPillContent('Streak', '$streak🔥', text),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
             const SizedBox(height: 16),
 
             // Offline banner: only visible with no connection.
@@ -66,6 +111,37 @@ class HomeScreen extends StatelessWidget {
             const FriendsSection(),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _statPill(String label, String value, TextTheme text) {
+    return Expanded(child: _statPillContent(label, value, text));
+  }
+
+  Widget _statPillContent(String label, String value, TextTheme text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.gameCard,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: text.labelSmall?.copyWith(color: Colors.white60, fontSize: 10),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: text.titleMedium?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }

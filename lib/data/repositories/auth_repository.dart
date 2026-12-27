@@ -26,6 +26,9 @@ abstract class AuthRepository {
   /// Emits when an external sign-in (such as Google OAuth) completes.
   Stream<bool> get signedInEvents;
 
+  /// Emits when the user opens a password-recovery deep link.
+  Stream<bool> get passwordRecoveryEvents;
+
   // Legacy password methods retained for compatibility.
   Future<AppUser> signIn({
     required String email,
@@ -39,6 +42,20 @@ abstract class AuthRepository {
   });
 
   Future<void> sendPasswordReset(String email);
+
+  /// Checks the database before sending any reset mail.
+  Future<bool> isEmailRegistered(String email);
+
+  /// Sends a one-time recovery code to an already-registered email.
+  Future<void> sendPasswordResetOtp(String email);
+
+  /// Verifies the password-reset OTP so the user can update password in-app.
+  Future<void> verifyPasswordResetOtp({
+    required String email,
+    required String token,
+  });
+
+  Future<void> updatePassword(String newPassword);
 
   // Username & profile updates
   Future<AppUser> chooseUsername(String username);

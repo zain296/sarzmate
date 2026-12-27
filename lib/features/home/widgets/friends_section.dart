@@ -5,6 +5,7 @@ import 'package:sarzmate/core/connectivity_service.dart';
 import 'package:sarzmate/core/notifications_store.dart';
 import 'package:sarzmate/data/models/friend.dart';
 import 'package:sarzmate/features/friends/add_friend_screen.dart';
+import 'package:sarzmate/features/friends/friend_profile_screen.dart';
 import 'package:sarzmate/features/play/online_setup_screen.dart';
 
 class FriendsSection extends StatelessWidget {
@@ -81,7 +82,14 @@ class FriendsSection extends StatelessWidget {
                 children: [
                   for (var i = 0; i < list.length; i++) ...[
                     if (i > 0) Divider(height: 1, color: scheme.outline),
-                    Padding(
+                    InkWell(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              FriendProfileScreen(friend: list[i]),
+                        ),
+                      ),
+                      child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Row(
                         children: [
@@ -138,6 +146,7 @@ class FriendsSection extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ),
                     ),
                   ],
                 ],

@@ -27,6 +27,11 @@ class GameConfig {
     this.minutes = 0, // 0 = no clock
     this.increment = 0,
     this.startFen,
+    this.savedMoves = const [],
+    this.savedWhiteMs,
+    this.savedBlackMs,
+    this.onlineGameId,
+    this.ratingChange,
   });
 
   final String label;
@@ -42,6 +47,11 @@ class GameConfig {
   final int minutes;
   final int increment;
   final String? startFen;
+  final List<String> savedMoves;
+  final int? savedWhiteMs;
+  final int? savedBlackMs;
+  final String? onlineGameId;
+  final int? ratingChange;
 }
 
 /// The normal chess start position (used by Rematch).
@@ -72,17 +82,24 @@ class _GameScreenState extends State<GameScreen> {
   GameConfig get cfg => widget.config;
 
   /// A game that starts from the normal start position (not a resumed one).
-  bool get _fresh => cfg.startFen == null || _restarted;
+  bool get _fresh => (cfg.startFen == null && cfg.savedMoves.isEmpty) || _restarted;
 
   @override
   void initState() {
     super.initState();
+    final initialFen = cfg.savedMoves.isNotEmpty
+        ? (cfg.startFen ?? _startPosition)
+        : cfg.startFen;
     game = ChessGame(
-      fen: cfg.startFen,
+      fen: initialFen,
       humanSide: cfg.practice ? null : cfg.youSide,
       botPlays: cfg.vsBot,
       botLevel: cfg.botLevel,
     );
+    if (cfg.savedMoves.isNotEmpty) {
+      game.restoreMoves(cfg.savedMoves, fromFen: initialFen);
+    }
+    game.onPickPromotion = _showPromotionDialog;
     // If you play black, show the board from black's side.
     game.flipped = !cfg.practice && cfg.youSide == 'b';
 
@@ -90,17 +107,45 @@ class _GameScreenState extends State<GameScreen> {
       _clock = GameClock(
         minutes: cfg.minutes,
         incrementSeconds: cfg.increment,
-        onFlag: (side) => game.endWith(
-            side == 'w' ? 'Time is up. Black wins.' : 'Time is up. White wins.'),
+        initialWhiteMs: cfg.savedWhiteMs,
+        initialBlackMs: cfg.savedBlackMs,
+        onFlag: (side) => game.endWith(game.timeoutResult(side)),
       );
     }
+    _soundPly = game.sans.length;
     game.addListener(_onGameChanged);
     _onGameChanged(); // starts the first-move countdown
     game.kickBot(); // if the bot plays white, it moves first
   }
 
+  void _saveActiveGame() {
+    if (game.isOver || cfg.practice || cfg.onlineGameId != null || game.sans.isEmpty) {
+      return;
+    }
+    ActiveGameStore.save(SavedGame(
+      label: cfg.label,
+      title: cfg.title,
+      whiteName: cfg.whiteName,
+      whiteSub: cfg.whiteSub,
+      blackName: cfg.blackName,
+      blackSub: cfg.blackSub,
+      fen: game.fen,
+      youSide: cfg.youSide,
+      vsBot: cfg.vsBot,
+      botLevel: cfg.botLevel,
+      minutes: cfg.minutes,
+      increment: cfg.increment,
+      moveCount: game.sans.length,
+      startFen: game.startFen,
+      moves: List<String>.from(game.sans),
+      whiteMs: _clock?.whiteMs.value,
+      blackMs: _clock?.blackMs.value,
+    ));
+  }
+
   @override
   void dispose() {
+    _saveActiveGame();
     _abortTimer?.cancel();
     _abort.dispose();
     game.removeListener(_onGameChanged);
@@ -120,23 +165,7 @@ class _GameScreenState extends State<GameScreen> {
       } else {
         AppSound.move();
       }
-      if (!game.isOver && !cfg.practice && game.sans.isNotEmpty) {
-        ActiveGameStore.save(SavedGame(
-          label: cfg.label,
-          title: cfg.title,
-          whiteName: cfg.whiteName,
-          whiteSub: cfg.whiteSub,
-          blackName: cfg.blackName,
-          blackSub: cfg.blackSub,
-          fen: game.fen,
-          youSide: cfg.youSide,
-          vsBot: cfg.vsBot,
-          botLevel: cfg.botLevel,
-          minutes: cfg.minutes,
-          increment: cfg.increment,
-          moveCount: game.sans.length,
-        ));
-      }
+      _saveActiveGame();
     }
     _soundPly = game.sans.length;
 
@@ -372,58 +401,195 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
+  Future<String?> _showPromotionDialog(String side) async {
+    if (!mounted) return 'q';
+    final isWhite = side == 'w';
+    const pieces = [
+      ('q', 'Queen'),
+      ('r', 'Rook'),
+      ('b', 'Bishop'),
+      ('n', 'Knight'),
+    ];
+    final text = Theme.of(context).textTheme;
+
+    return showDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: AppColors.gameCard,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Promote pawn',
+                style: text.titleLarge?.copyWith(color: Colors.white),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final (code, label) in pieces)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.pop(dialogContext, code),
+                      child: Container(
+                        width: 64,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AppColors.gameCardDark,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            pieceImage(isWhite ? code.toUpperCase() : code, 40),
+                            const SizedBox(height: 4),
+                            Text(
+                              label,
+                              style: text.labelSmall?.copyWith(
+                                color: Colors.white70,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showResultSheet() {
     if (!game.isOver) return;
     final text = Theme.of(context).textTheme;
-    showModalBottomSheet(
+    final resText = (game.result ?? '').toLowerCase();
+    final youWhite = cfg.youSide == 'w';
+    final isDraw = resText.contains('draw') || resText.contains('stalemate');
+    final youWon = !cfg.practice &&
+        ((youWhite && resText.contains('white wins')) ||
+            (!youWhite && resText.contains('black wins')));
+    final youLost = !cfg.practice && !_aborted && !isDraw && !youWon;
+
+    final (IconData icon, Color accent, String title) = _aborted
+        ? (Icons.pause_circle_outline, AppColors.amber, 'Game Aborted')
+        : isDraw
+            ? (Icons.handshake_outlined, AppColors.amber, 'It\'s a Draw')
+            : youWon
+                ? (Icons.emoji_events_outlined, AppColors.darkPrimary, 'Victory!')
+                : youLost
+                    ? (Icons.flag_outlined, const Color(0xFFFF8E86), 'Defeat')
+                    : (Icons.emoji_events_outlined, AppColors.darkPrimary, 'Game Over');
+
+    showDialog<void>(
       context: context,
-      isDismissible: false, // you must choose Close or Rematch
-      enableDrag: false,
-      backgroundColor: AppColors.gameCard,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (sheetContext) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_aborted ? 'Game aborted' : 'Game over',
-                style: text.headlineMedium?.copyWith(color: Colors.white)),
-            const SizedBox(height: 8),
-            Text(game.result ?? '',
-                textAlign: TextAlign.center,
-                style: text.bodyMedium?.copyWith(color: Colors.white70)),
-            const SizedBox(height: 20),
-            Row(
+      barrierDismissible: false, // you must choose Close or Rematch
+      builder: (dialogContext) => Dialog(
+        backgroundColor: AppColors.gameCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: accent.withValues(alpha: 0.35), width: 1.5),
+        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white24)),
-                    onPressed: () {
-                      Navigator.pop(sheetContext); // close the sheet
-                      _leave(); // then go to the main screen
-                    },
-                    child: const Text('Close'),
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: accent.withValues(alpha: 0.45),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Icon(icon, color: accent, size: 34),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: text.headlineMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.clockWhiteSide,
-                        foregroundColor: AppColors.lightText),
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      _rematch();
-                    },
-                    child: const Text('Rematch'),
+                const SizedBox(height: 8),
+                Text(
+                  game.result ?? '',
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(color: Colors.white70),
+                ),
+                if (cfg.ratingChange != null && cfg.ratingChange != 0) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      cfg.ratingChange! > 0
+                          ? '+${cfg.ratingChange} rating'
+                          : '${cfg.ratingChange} rating',
+                      style: text.labelLarge?.copyWith(color: accent),
+                    ),
                   ),
+                ],
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white24),
+                          minimumSize: const Size.fromHeight(46),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(dialogContext);
+                          _leave();
+                        },
+                        child: const Text('Close'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.clockWhiteSide,
+                          foregroundColor: AppColors.lightText,
+                          minimumSize: const Size.fromHeight(46),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(dialogContext);
+                          _rematch();
+                        },
+                        child: const Text('Rematch'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

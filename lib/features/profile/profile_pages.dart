@@ -107,8 +107,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     final text = Theme.of(context).textTheme;
     final user = CurrentUser.value;
     final username = user?.username ?? 'player';
-    final playerCode =
-        (user?.playerCode.isNotEmpty ?? false) ? user!.playerCode : 'Pending';
 
     return _Page(
       title: 'Personal information',
@@ -143,8 +141,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
           "Your username can't be changed once it is set.",
           style: text.bodySmall,
         ),
-        const SizedBox(height: 14),
-        _labeled(context, 'Player ID', Text(playerCode)),
+        const SizedBox(height: 16),
         PrimaryButton(
           label: 'Save changes',
           loading: _saving,
@@ -426,6 +423,72 @@ class HelpScreen extends StatelessWidget {
                     Text('support@sarzmate.app', style: text.bodySmall),
                   ],
                 ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+class AboutDeveloperScreen extends StatelessWidget {
+  const AboutDeveloperScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return _Page(
+      title: 'About developer',
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.gamePanel,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            children: [
+              const InitialsBadge(
+                'Zain Tariq',
+                size: 76,
+                background: AppColors.gameCard,
+                foreground: Colors.white,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Zain Tariq',
+                style: text.headlineMedium?.copyWith(color: Colors.white),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Creator of SarzMate',
+                style: text.bodySmall?.copyWith(color: AppColors.darkPrimary),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('EDUCATION', style: text.labelSmall),
+              const SizedBox(height: 6),
+              Text(
+                'Student at COMSATS University Sahiwal',
+                style: text.titleMedium,
+              ),
+              const SizedBox(height: 14),
+              Text('ABOUT', style: text.labelSmall),
+              const SizedBox(height: 6),
+              Text(
+                'Passionate about chess, mobile engineering, and building fast, '
+                'distraction-free experiences for players to learn tactics and '
+                'compete cleanly.',
+                style: text.bodyMedium,
               ),
             ],
           ),

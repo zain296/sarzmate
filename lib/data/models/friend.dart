@@ -92,32 +92,72 @@ class FriendsStore {
     _save();
   }
 
-  /// Queries real players from Supabase `profiles`.
+  static void clear() {
+    friends.value = [];
+    LocalStore.remove(_storageKey);
+  }
+
+  /// Strips leading '@' and dangerous PostgREST filter delimiters.
+  static String normalizeSearchQuery(String query) {
+    var clean = query.trim();
+    if (clean.startsWith('@')) clean = clean.substring(1).trim();
+    return clean.replaceAll(RegExp(r'[,()%]'), '');
+  }
+
+  /// Queries real players using the RLS-safe `search_players` RPC first
+  /// (matches username, full_name, AND player_code), with direct fallback.
   static Future<List<Friend>> searchPlayers(String query) async {
     if (!AppConfig.isConfigured) return const [];
 
-    final trimmed = query.trim();
+    final clean = normalizeSearchQuery(query);
     final db = Supabase.instance.client;
     final myId = CurrentUser.value?.id;
+
+    // 1. Preferred: SECURITY DEFINER RPC (works even if profiles RLS is strict).
+    try {
+      final rows = await db.rpc(
+        'search_players',
+        params: {'p_query': clean},
+      ) as List<dynamic>;
+      return [
+        for (final raw in rows)
+          () {
+            final row = Map<String, dynamic>.from(raw as Map);
+            final full = (row['full_name'] as String?)?.trim() ?? '';
+            final username = (row['username'] as String?) ?? 'player';
+            return Friend(
+              username.isNotEmpty ? username : (full.isNotEmpty ? full : 'player'),
+              (row['rapid_rating'] as num?)?.toInt() ?? 1200,
+              id: (row['id'] as String?) ?? '',
+              playerCode: (row['player_code'] as String?) ?? '',
+            );
+          }(),
+      ];
+    } catch (_) {
+      // Fallback if migration 003 hasn't been executed yet.
+    }
 
     try {
       var req = db
           .from('profiles')
-          .select('id, username, rapid_rating, player_code, username_set')
-          .eq('username_set', true);
+          .select('id, username, full_name, rapid_rating, player_code');
 
       if (myId != null && myId.isNotEmpty) {
         req = req.neq('id', myId);
       }
-      if (trimmed.isNotEmpty) {
-        req = req.ilike('username', '%$trimmed%');
+      if (clean.isNotEmpty) {
+        req = req.or(
+          'username.ilike.%$clean%,full_name.ilike.%$clean%,player_code.ilike.%$clean%',
+        );
       }
 
-      final rows = await req.order('rapid_rating', ascending: false).limit(25);
+      final rows = await req.order('rapid_rating', ascending: false).limit(30);
       return [
         for (final row in rows)
           Friend(
-            (row['username'] as String?) ?? 'player',
+            (row['username'] as String?) ??
+                (row['full_name'] as String?) ??
+                'player',
             (row['rapid_rating'] as num?)?.toInt() ?? 1200,
             id: (row['id'] as String?) ?? '',
             playerCode: (row['player_code'] as String?) ?? '',
@@ -125,6 +165,50 @@ class FriendsStore {
       ];
     } catch (_) {
       return const [];
+    }
+  }
+
+  /// Sends a real friend request in Supabase and adds a local notification.
+  static Future<void> sendFriendRequest(Friend target) async {
+    if (!AppConfig.isConfigured || target.id.isEmpty) {
+      add(target);
+      return;
+    }
+    await Supabase.instance.client.rpc(
+      'send_friend_request',
+      params: {'p_receiver_id': target.id},
+    );
+    add(target);
+  }
+
+  /// Checks for pending incoming friend requests and surfaces them in
+  /// [NotificationsStore] so the player is notified in-app.
+  static Future<void> syncIncomingRequests() async {
+    final myId = CurrentUser.value?.id;
+    if (!AppConfig.isConfigured || myId == null || myId.isEmpty) return;
+    try {
+      final rows = await Supabase.instance.client
+          .from('friend_requests')
+          .select('id, sender_id, status')
+          .eq('receiver_id', myId)
+          .eq('status', 'pending')
+          .limit(20);
+      final seen = NotificationsStore.items.value
+          .map((n) => n.body)
+          .toSet();
+      for (final row in rows) {
+        final senderId = row['sender_id'] as String? ?? '';
+        if (senderId.isEmpty) continue;
+        final marker = 'Player $senderId sent you a friend request.';
+        if (seen.any((b) => b.contains(senderId))) continue;
+        NotificationsStore.push(
+          title: 'New friend request',
+          body: marker,
+          kind: NotificationKind.friend,
+        );
+      }
+    } catch (_) {
+      // Quietly ignore if migration 002 hasn't been applied yet or offline.
     }
   }
 }

@@ -91,6 +91,11 @@ class MatchHistoryStore {
     final encoded = jsonEncode([for (final m in matches.value) m.toJson()]);
     LocalStore.setString(_storageKey, encoded);
   }
+
+  static void clear() {
+    matches.value = [];
+    LocalStore.remove(_storageKey);
+  }
 }
 
 class SavedGame {
@@ -108,6 +113,10 @@ class SavedGame {
     required this.minutes,
     required this.increment,
     required this.moveCount,
+    this.startFen,
+    this.moves = const [],
+    this.whiteMs,
+    this.blackMs,
   });
 
   final String label;
@@ -123,6 +132,10 @@ class SavedGame {
   final int minutes;
   final int increment;
   final int moveCount;
+  final String? startFen;
+  final List<String> moves;
+  final int? whiteMs;
+  final int? blackMs;
 
   Map<String, dynamic> toJson() => {
         'label': label,
@@ -138,6 +151,10 @@ class SavedGame {
         'minutes': minutes,
         'increment': increment,
         'moveCount': moveCount,
+        'startFen': startFen,
+        'moves': moves,
+        'whiteMs': whiteMs,
+        'blackMs': blackMs,
       };
 
   factory SavedGame.fromJson(Map<String, dynamic> json) => SavedGame(
@@ -154,6 +171,13 @@ class SavedGame {
         minutes: (json['minutes'] as num?)?.toInt() ?? 0,
         increment: (json['increment'] as num?)?.toInt() ?? 0,
         moveCount: (json['moveCount'] as num?)?.toInt() ?? 0,
+        startFen: json['startFen'] as String?,
+        moves: [
+          for (final m in (json['moves'] as List<dynamic>? ?? const []))
+            m.toString(),
+        ],
+        whiteMs: (json['whiteMs'] as num?)?.toInt(),
+        blackMs: (json['blackMs'] as num?)?.toInt(),
       );
 }
 
@@ -183,7 +207,6 @@ class ActiveGameStore {
   }
 
   static void clear() {
-    if (current.value == null) return;
     current.value = null;
     LocalStore.remove(_storageKey);
   }

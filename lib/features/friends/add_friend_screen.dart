@@ -6,6 +6,7 @@ import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/core/app_config.dart';
 import 'package:sarzmate/core/connectivity_service.dart';
 import 'package:sarzmate/data/models/friend.dart';
+import 'package:sarzmate/features/friends/friend_profile_screen.dart';
 
 class AddFriendScreen extends StatefulWidget {
   const AddFriendScreen({super.key});
@@ -120,6 +121,12 @@ class _AddFriendScreenState extends State<AddFriendScreen> {
                                   return Padding(
                                     padding: const EdgeInsets.only(bottom: 8),
                                     child: AppCard(
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              FriendProfileScreen(friend: f),
+                                        ),
+                                      ),
                                       padding: const EdgeInsets.all(12),
                                       child: Row(
                                         children: [
@@ -133,9 +140,7 @@ class _AddFriendScreenState extends State<AddFriendScreen> {
                                                 Text('@${f.name}',
                                                     style: text.titleMedium),
                                                 Text(
-                                                  f.playerCode.isNotEmpty
-                                                      ? 'Rating ${fmtRating(f.rating)} · ${f.playerCode}'
-                                                      : 'Rating ${fmtRating(f.rating)}',
+                                                  'Rating ${fmtRating(f.rating)}',
                                                   style: text.bodySmall,
                                                 ),
                                               ],

@@ -42,12 +42,19 @@ class ChessGame extends ChangeNotifier {
   /// Called after the person makes a move (puzzles use it to check answers).
   void Function(String uci)? onHumanMove;
 
+  /// Optional UI hook asked when a human pawn reaches the promotion rank.
+  /// Return 'q', 'r', 'b', or 'n'; returning null cancels the move.
+  Future<String?> Function(String side)? onPickPromotion;
+
   bool _disposed = false;
   bool _botThinking = false;
+  bool _pickingPromotion = false;
   String? _cachedFen;
   List<List<String>>? _cachedBoard;
 
   // ---------- Reading the position ----------
+
+  String? get startFen => _startFen;
 
   String get fen => _chess.fen;
 
@@ -56,6 +63,10 @@ class ChessGame extends ChangeNotifier {
   bool get isOver => result != null;
 
   bool get inCheck => _chess.in_check;
+
+  bool get inThreefoldRepetition => _chess.in_threefold_repetition;
+
+  bool get inInsufficientMaterial => _chess.insufficient_material;
 
   /// The board as 8 rows (rank 8 first) of 8 strings.
   /// Uppercase = white piece, lowercase = black.
@@ -246,12 +257,127 @@ class ChessGame extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Play a move written like "e2e4" without the user touching the board.
+  /// Play a move written like "e2e4" or "e7e8n" without the user touching the board.
   void playUci(String uci) {
-    if (_apply(uci.substring(0, 2), uci.substring(2, 4))) {
+    final promo = uci.length > 4 ? uci.substring(4, 5) : 'q';
+    if (_apply(uci.substring(0, 2), uci.substring(2, 4), promotion: promo)) {
       _checkResult();
       notifyListeners();
     }
+  }
+
+  /// Replays a list of SAN moves from the current start position to restore
+  /// both the move list and threefold-repetition history.
+  bool restoreMoves(List<String> moves, {String? fromFen}) {
+    if (fromFen != null) _startFen = fromFen;
+    final fresh = _create(_startFen);
+    final replayed = <String>[];
+    String? prevFrom;
+    String? prevTo;
+
+    for (final san in moves) {
+      final res = fresh.move(san);
+      if (res != true) return false;
+      replayed.add(san);
+    }
+
+    // Determine last move highlights from verbose history if available.
+    final hist = fresh.getHistory({'verbose': true});
+    if (hist.isNotEmpty) {
+      final last = hist.last;
+      if (last is Map) {
+        prevFrom = last['from'] as String?;
+        prevTo = last['to'] as String?;
+      }
+    }
+
+    _chess = fresh;
+    sans
+      ..clear()
+      ..addAll(replayed);
+    lastFrom = prevFrom;
+    lastTo = prevTo;
+    selected = null;
+    targets = [];
+    result = null;
+    _checkResult();
+    notifyListeners();
+    return true;
+  }
+
+  /// Returns true if moving from [from] to [to] is a legal pawn promotion.
+  bool isPromotionMove(String from, String to) {
+    return _legalMovesFrom(from).any(
+      (m) =>
+          m['to'] == to &&
+          (m['promotion'] != null ||
+              (m['flags']?.toString().contains('p') ?? false)),
+    );
+  }
+
+  /// Applies a human move with an explicit promotion piece ('q', 'r', 'b', 'n').
+  void playHumanWithPromotion(String from, String to, String promotion) {
+    if (isOver || locked || !_isMine(turn)) return;
+    final promo = promotion.toLowerCase();
+    if (_apply(from, to, promotion: promo)) {
+      onHumanMove?.call('$from$to$promo');
+      _checkResult();
+      notifyListeners();
+      kickBot();
+    }
+  }
+
+  /// FIDE checkmate-material check for [side] ('w' or 'b'):
+  /// Returns false if [side] has no possible way to checkmate (lone king,
+  /// single bishop, single knight, or only bishops on same-colored squares).
+  bool hasSufficientMatingMaterial(String side) {
+    final isWhite = side == 'w';
+    var knights = 0;
+    var lightBishops = 0;
+    var darkBishops = 0;
+
+    final grid = board;
+    for (var r = 0; r < 8; r++) {
+      for (var c = 0; c < 8; c++) {
+        final piece = grid[r][c];
+        if (piece.isEmpty) continue;
+        final pieceIsWhite = piece == piece.toUpperCase();
+        if (pieceIsWhite != isWhite) continue;
+
+        switch (piece.toLowerCase()) {
+          case 'p':
+          case 'r':
+          case 'q':
+            return true;
+          case 'n':
+            knights++;
+          case 'b':
+            if ((r + c).isEven) {
+              lightBishops++;
+            } else {
+              darkBishops++;
+            }
+        }
+      }
+    }
+
+    if (knights >= 2) return true;
+    final totalBishops = lightBishops + darkBishops;
+    if (knights >= 1 && totalBishops >= 1) return true;
+    if (lightBishops >= 1 && darkBishops >= 1) return true;
+    return false;
+  }
+
+  /// Computes the official FIDE timeout result when [flaggedSide] runs out of time.
+  /// If the opponent cannot possibly checkmate, the game is a draw.
+  String timeoutResult(String flaggedSide) {
+    final opponent = flaggedSide == 'w' ? 'b' : 'w';
+    if (!hasSufficientMatingMaterial(opponent)) {
+      return 'Time is up. Draw by insufficient material.';
+    }
+    return flaggedSide == 'w'
+        ? 'Time is up. Black wins.'
+        : 'Time is up. White wins.';
   }
 
   /// If it is the bot's turn right now, let it play.
@@ -270,8 +396,27 @@ class ChessGame extends ChangeNotifier {
   }
 
   void _playHuman(String from, String to) {
+    if (_pickingPromotion) return;
+    if (isPromotionMove(from, to) && onPickPromotion != null) {
+      final side = turn;
+      _pickingPromotion = true;
+      onPickPromotion!(side).then((choice) {
+        _pickingPromotion = false;
+        if (_disposed || isOver || locked || !_isMine(turn)) return;
+        if (choice == null) {
+          selected = null;
+          targets = [];
+          notifyListeners();
+          return;
+        }
+        playHumanWithPromotion(from, to, choice);
+      });
+      return;
+    }
+
+    final wasPromotion = isPromotionMove(from, to);
     if (_apply(from, to)) {
-      onHumanMove?.call('$from$to');
+      onHumanMove?.call(wasPromotion ? '$from${to}q' : '$from$to');
       _checkResult();
       notifyListeners();
       kickBot();
@@ -310,6 +455,12 @@ class ChessGame extends ChangeNotifier {
           : 'Checkmate. White wins.';
     } else if (_chess.in_stalemate) {
       result = 'Draw by stalemate.';
+    } else if (_chess.in_threefold_repetition) {
+      result = 'Draw by threefold repetition.';
+    } else if (_chess.insufficient_material) {
+      result = 'Draw by insufficient material.';
+    } else if (_chess.in_draw) {
+      result = 'Draw by 50-move rule.';
     } else if (_chess.game_over) {
       result = 'Draw.';
     }

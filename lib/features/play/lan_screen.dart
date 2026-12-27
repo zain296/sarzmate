@@ -106,7 +106,7 @@ class _LanScreenState extends State<LanScreen> {
               if (_tab == 0) ..._nearbyTab() else ..._codeTab(),
               const SizedBox(height: 12),
               Text(
-                'Both devices must be on the same hotspot or Wi-Fi. No internet is required.',
+                'Note: LAN discovery is currently a local preview. Use Play Online for real player-vs-player matches.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),

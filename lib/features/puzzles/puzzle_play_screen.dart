@@ -26,6 +26,7 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
   int _step = 0; // which move of the solution we expect next
   int _streak = 0;
   bool _recorded = false; // has this puzzle been written to the history?
+  final List<String> _playedLine = [];
   _Fb _fb = _Fb.ready;
 
   List<Puzzle> get _pool =>
@@ -66,6 +67,7 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
       _index = i;
       _step = 0;
       _recorded = false;
+      _playedLine.clear();
       _fb = _Fb.ready;
       game.humanSide = _side; // you may only move the solver's pieces
       game.flipped = _side == 'b';
@@ -74,9 +76,11 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
   }
 
   void _onMove(String uci) {
-    if (uci == _puzzle.solution[_step]) {
+    if (_puzzle.isMoveAccepted(_step, uci, prefix: _playedLine)) {
+      _playedLine.add(uci);
+      final activeLine = _puzzle.lineFor(_playedLine);
       _step++;
-      if (_step >= _puzzle.solution.length) {
+      if (_step >= activeLine.length) {
         game.humanSide = ''; // matches no side, so the board locks
         _streak++;
         _record(PuzzleOutcome.solved);
@@ -91,7 +95,8 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
         setState(() => _fb = _Fb.solved);
         return;
       }
-      final reply = _puzzle.solution[_step];
+      final reply = activeLine[_step];
+      _playedLine.add(reply);
       _step++;
       AppSound.move();
       setState(() => _fb = _Fb.right);
@@ -110,8 +115,9 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
   }
 
   void _hint() {
-    if (_step >= _puzzle.solution.length) return;
-    game.select(_puzzle.solution[_step].substring(0, 2));
+    final activeLine = _puzzle.lineFor(_playedLine);
+    if (_step >= activeLine.length) return;
+    game.select(activeLine[_step].substring(0, 2));
     setState(() => _fb = _Fb.hint);
   }
 
@@ -123,6 +129,8 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(title: Text('Puzzle ${_index + 1} of ${_pool.length}')),
@@ -148,9 +156,32 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Text(
-                      'Find the best move for ${_side == 'w' ? 'White' : 'Black'}',
-                      style: text.titleLarge,
+                    Row(
+                      children: [
+                        Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: _side == 'w'
+                                ? Colors.white
+                                : const Color(0xFF1F2723),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white54
+                                  : const Color(0xFF43524A),
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Find the best move for ${_side == 'w' ? 'White' : 'Black'}',
+                            style: text.titleLarge,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -168,7 +199,7 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _feedback(text),
+                    _feedback(context, text),
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -199,46 +230,68 @@ class _PuzzlePlayScreenState extends State<PuzzlePlayScreen> {
     );
   }
 
-  Widget _feedback(TextTheme text) {
-    final (IconData icon, Color color, String message) = switch (_fb) {
+  Widget _feedback(BuildContext context, TextTheme text) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
+
+    final (IconData icon, Color accent, Color bg, Color fg, String message) =
+        switch (_fb) {
       _Fb.ready => (
           Icons.touch_app_outlined,
-          Colors.grey,
+          isDark ? AppColors.darkPrimary : AppColors.lightPrimary,
+          isDark ? const Color(0xFF1A2C24) : const Color(0xFFE7F0EB),
+          scheme.onSurface,
           'Your move. Drag a piece, or tap it and then a square.',
         ),
       _Fb.right => (
           Icons.check_circle_outline,
-          AppColors.success,
+          isDark ? AppColors.darkSuccessText : AppColors.lightSuccessText,
+          isDark ? AppColors.darkSuccessBg : AppColors.lightSuccessBg,
+          isDark ? AppColors.darkSuccessText : AppColors.lightSuccessText,
           'Correct! Keep going.',
         ),
-      _Fb.wrong => (Icons.close, AppColors.lossRed, 'Not quite. Try again.'),
+      _Fb.wrong => (
+          Icons.close,
+          isDark ? AppColors.darkErrorText : AppColors.lightErrorText,
+          isDark ? AppColors.darkErrorBg : AppColors.lightErrorBg,
+          isDark ? AppColors.darkErrorText : AppColors.lightErrorText,
+          'Not quite. Try again.',
+        ),
       _Fb.hint => (
           Icons.lightbulb_outline,
-          AppColors.amber,
+          isDark ? AppColors.darkWarningText : AppColors.lightWarningText,
+          isDark ? AppColors.darkWarningBg : AppColors.lightWarningBg,
+          isDark ? AppColors.darkWarningText : AppColors.lightWarningText,
           'Hint: move the highlighted piece.',
         ),
       _Fb.solved => (
           Icons.emoji_events_outlined,
-          AppColors.success,
+          isDark ? AppColors.darkSuccessText : AppColors.lightSuccessText,
+          isDark ? AppColors.darkSuccessBg : AppColors.lightSuccessBg,
+          isDark ? AppColors.darkSuccessText : AppColors.lightSuccessText,
           'Puzzle solved! Tap Next for another.',
         ),
     };
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: bg,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(width: 8),
+          Icon(icon, color: accent, size: 20),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: text.bodyMedium?.copyWith(color: color),
+              style: text.bodyMedium?.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],

@@ -7,11 +7,20 @@ import 'package:sarzmate/core/app_config.dart';
 import 'package:sarzmate/core/app_settings.dart';
 import 'package:sarzmate/core/local_store.dart';
 import 'package:sarzmate/core/notifications_store.dart';
+import 'package:sarzmate/core/services.dart';
 import 'package:sarzmate/data/models/friend.dart';
 import 'package:sarzmate/data/models/match_record.dart';
 import 'package:sarzmate/data/models/puzzle_history.dart';
+import 'package:sarzmate/data/repositories/online_game_repository.dart';
+import 'package:sarzmate/features/auth/reset_password_screen.dart';
 import 'package:sarzmate/features/game/piece_image.dart';
 import 'package:sarzmate/features/splash/splash_screen.dart';
+
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Set true when a password-recovery deep link arrives so SplashScreen never
+/// replaces ResetPasswordScreen with AppShell.
+bool isPasswordRecoveryActive = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,8 +45,37 @@ Future<void> main() async {
   runApp(const SarzMateApp());
 }
 
-class SarzMateApp extends StatelessWidget {
+class SarzMateApp extends StatefulWidget {
   const SarzMateApp({super.key});
+
+  @override
+  State<SarzMateApp> createState() => _SarzMateAppState();
+}
+
+class _SarzMateAppState extends State<SarzMateApp> {
+  StreamSubscription<bool>? _recoverySub;
+
+  @override
+  void initState() {
+    super.initState();
+    if (AppConfig.isConfigured) {
+      unawaited(FriendsStore.syncIncomingRequests());
+      unawaited(OnlineGameRepository().syncMyTurnNotifications());
+      _recoverySub = authRepository.passwordRecoveryEvents.listen((_) {
+        isPasswordRecoveryActive = true;
+        appNavigatorKey.currentState?.pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const ResetPasswordScreen()),
+          (route) => false,
+        );
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _recoverySub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +83,7 @@ class SarzMateApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: ThemeController.mode,
       builder: (context, mode, _) => MaterialApp(
+        navigatorKey: appNavigatorKey,
         title: 'SarzMate',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,

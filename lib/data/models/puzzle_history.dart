@@ -84,4 +84,13 @@ class PuzzleHistory {
       LocalStore.setInt(_ratingKey, rating.value);
     }
   }
+
+  static void clear() {
+    attempts.value = [];
+    rating.value = 1200;
+    bestStreak.value = 0;
+    LocalStore.remove(_attemptsKey);
+    LocalStore.remove(_ratingKey);
+    LocalStore.remove(_bestStreakKey);
+  }
 }

@@ -1,8 +1,15 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
-/// "05:00" style text for a number of milliseconds.
-String formatClock(int ms) {
+/// "05:00" style text (or "23h 45m" for daily 1-day-per-move games).
+String formatClock(int ms, {bool isDaily = false}) {
+  if (isDaily || ms >= 3600000) {
+    final totalMinutes = (ms / 60000).ceil();
+    final h = totalMinutes ~/ 60;
+    final m = totalMinutes % 60;
+    if (h > 0) return '${h}h ${m.toString().padLeft(2, '0')}m';
+    return '${m}m';
+  }
   final totalSeconds = (ms / 1000).ceil();
   final m = totalSeconds ~/ 60;
   final s = totalSeconds % 60;
@@ -19,11 +26,16 @@ class ClockConfig {
 /// A two-player chess clock. Each side has a ValueNotifier, so a tick
 /// redraws only the clock text and never the board.
 class GameClock {
-  GameClock({required int minutes, int incrementSeconds = 0, this.onFlag})
-      : _initialMs = minutes * 60000,
+  GameClock({
+    required int minutes,
+    int incrementSeconds = 0,
+    int? initialWhiteMs,
+    int? initialBlackMs,
+    this.onFlag,
+  })  : _initialMs = minutes * 60000,
         _incrementMs = incrementSeconds * 1000,
-        whiteMs = ValueNotifier(minutes * 60000),
-        blackMs = ValueNotifier(minutes * 60000);
+        whiteMs = ValueNotifier(initialWhiteMs ?? minutes * 60000),
+        blackMs = ValueNotifier(initialBlackMs ?? minutes * 60000);
 
   final int _initialMs;
   final int _incrementMs;

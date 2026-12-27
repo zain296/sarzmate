@@ -11,6 +11,7 @@ import 'package:sarzmate/features/auth/choose_username_screen.dart';
 import 'package:sarzmate/features/auth/create_account_screen.dart';
 import 'package:sarzmate/features/auth/forgot_password_screen.dart';
 import 'package:sarzmate/features/auth/validators.dart';
+import 'package:sarzmate/main.dart' show isPasswordRecoveryActive;
 
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key});
@@ -40,10 +41,10 @@ class _LoginFormState extends State<LoginForm> {
     super.initState();
     if (AppConfig.isConfigured) {
       _authSub = authRepository.signedInEvents.listen((_) async {
-        if (!mounted) return;
+        if (!mounted || isPasswordRecoveryActive) return;
         try {
           final user = await authRepository.restoreSession();
-          if (!mounted || user == null) return;
+          if (!mounted || user == null || isPasswordRecoveryActive) return;
           _openApp(user);
         } catch (_) {
           // Ignore transient errors while session settles.
@@ -63,7 +64,7 @@ class _LoginFormState extends State<LoginForm> {
 
   /// Open the app. A user who has not chosen a username yet goes there first.
   void _openApp(AppUser? user) {
-    final Widget next = (user != null && !user.usernameSet)
+    final Widget next = (user != null && !user.usernameSet && !user.profileLoadFailed)
         ? const ChooseUsernameScreen()
         : const AppShell();
     Navigator.of(context).pushReplacement(

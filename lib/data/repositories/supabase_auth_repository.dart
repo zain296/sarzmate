@@ -1,7 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sarzmate/core/app_log.dart';
+import 'package:sarzmate/core/notifications_store.dart';
 import 'package:sarzmate/data/models/app_user.dart';
+import 'package:sarzmate/data/models/friend.dart';
+import 'package:sarzmate/data/models/match_record.dart';
+import 'package:sarzmate/data/models/puzzle_history.dart';
 import 'package:sarzmate/data/repositories/auth_repository.dart';
 
 class SupabaseAuthRepository implements AuthRepository {
@@ -24,6 +28,7 @@ class SupabaseAuthRepository implements AuthRepository {
     );
 
     CurrentUser.user.value = user;
+    CurrentUser.saveCache(user);
     return user;
   }
 
@@ -38,12 +43,25 @@ class SupabaseAuthRepository implements AuthRepository {
     } catch (e) {
       AppLog.d('Could not load profile: $e');
 
+      // Prefer the cached profile so an existing user offline is never sent
+      // back to ChooseUsernameScreen.
+      final cached = CurrentUser.loadCache(authUser.id);
+      if (cached != null) {
+        CurrentUser.user.value = cached;
+        return cached;
+      }
+
+      // No cache yet: keep usernameSet true + mark profileLoadFailed so we
+      // don't trap an existing user on ChooseUsernameScreen while offline.
+      final fallbackName =
+          (authUser.userMetadata?['full_name'] as String?) ?? '';
       final user = AppUser(
         id: authUser.id,
         email: authUser.email ?? '',
         username: 'player',
-        usernameSet: false,
-        fullName: '',
+        usernameSet: true,
+        fullName: fallbackName,
+        profileLoadFailed: true,
       );
 
       CurrentUser.user.value = user;
@@ -132,6 +150,11 @@ class SupabaseAuthRepository implements AuthRepository {
       .where((data) => data.event == AuthChangeEvent.signedIn)
       .map((_) => true);
 
+  @override
+  Stream<bool> get passwordRecoveryEvents => _db.auth.onAuthStateChange
+      .where((data) => data.event == AuthChangeEvent.passwordRecovery)
+      .map((_) => true);
+
   // --------------------------------------------------
   // LEGACY PASSWORD AUTH
   // Kept temporarily so existing screens still compile.
@@ -194,7 +217,83 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> sendPasswordReset(String email) async {
     try {
-      await _db.auth.resetPasswordForEmail(email.trim());
+      await _db.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo:
+            kIsWeb ? Uri.base.origin : 'com.sarzmate.sarzmate://login-callback/',
+      );
+    } on AuthException catch (e) {
+      throw AuthFailure(_authMessage(e));
+    } catch (e) {
+      throw AuthFailure(_fallbackMessage(e));
+    }
+  }
+
+  @override
+  Future<bool> isEmailRegistered(String email) async {
+    try {
+      final res = await _db.rpc(
+        'check_email_registered',
+        params: {'p_email': email.trim()},
+      );
+      return res == true;
+    } on PostgrestException catch (e) {
+      AppLog.d('check_email_registered failed: ${e.message}');
+      throw const AuthFailure(
+        'Could not verify email right now. Check connection and try again.',
+      );
+    } catch (e) {
+      throw AuthFailure(_fallbackMessage(e));
+    }
+  }
+
+  @override
+  Future<void> sendPasswordResetOtp(String email) async {
+    try {
+      // shouldCreateUser: false ensures Supabase never creates a phantom account.
+      await _db.auth.signInWithOtp(
+        email: email.trim(),
+        shouldCreateUser: false,
+      );
+    } on AuthException catch (e) {
+      throw AuthFailure(_authMessage(e));
+    } catch (e) {
+      throw AuthFailure(_fallbackMessage(e));
+    }
+  }
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String email,
+    required String token,
+  }) async {
+    try {
+      final res = await _db.auth.verifyOTP(
+        email: email.trim(),
+        token: token.trim(),
+        type: OtpType.email,
+      );
+      if (res.user == null) {
+        throw const AuthFailure('Incorrect or expired code.');
+      }
+    } on AuthFailure {
+      rethrow;
+    } on AuthException catch (e) {
+      throw AuthFailure(_authMessage(e));
+    } catch (e) {
+      throw AuthFailure(_fallbackMessage(e));
+    }
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    final authUser = _db.auth.currentUser;
+    if (authUser == null) {
+      throw const AuthFailure('Reset link expired. Please request a new one.');
+    }
+
+    try {
+      await _db.auth.updateUser(UserAttributes(password: newPassword));
     } on AuthException catch (e) {
       throw AuthFailure(_authMessage(e));
     } catch (e) {
@@ -335,6 +434,14 @@ class SupabaseAuthRepository implements AuthRepository {
       }
     }
 
+    // Always clear account-scoped local state so the next account on this
+    // device never sees the previous user's games, friends, or notifications.
+    ActiveGameStore.clear();
+    MatchHistoryStore.clear();
+    FriendsStore.clear();
+    PuzzleHistory.clear();
+    NotificationsStore.clear();
+    CurrentUser.clearCache();
     CurrentUser.user.value = null;
   }
 
@@ -344,6 +451,12 @@ class SupabaseAuthRepository implements AuthRepository {
 
   String _authMessage(AuthException e) {
     final message = e.message.toLowerCase();
+
+    if (message.contains('unsupported provider') ||
+        message.contains('provider is not enabled')) {
+      return 'Google sign-in is not enabled on the server yet. '
+          'Enable Google in Supabase Auth → Providers, or sign in with email.';
+    }
 
     if (message.contains('invalid login')) {
       return 'Invalid login details. Please try again.';

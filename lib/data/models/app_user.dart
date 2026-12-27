@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:sarzmate/core/local_store.dart';
 
 /// The signed-in player. It is built from one row of the `profiles` table.
 class AppUser {
@@ -18,6 +20,7 @@ class AppUser {
     this.wins = 0,
     this.losses = 0,
     this.draws = 0,
+    this.profileLoadFailed = false,
   });
 
   final String id;
@@ -39,6 +42,10 @@ class AppUser {
   final int wins;
   final int losses;
   final int draws;
+
+  /// True when the profile fetch failed (e.g. offline) and no cached copy existed.
+  /// Prevents existing users from being mistakenly routed to ChooseUsernameScreen.
+  final bool profileLoadFailed;
 
   /// Builds a user from a `profiles` row (column names use snake_case).
   factory AppUser.fromProfile(Map<String, dynamic> row, {required String email}) {
@@ -64,6 +71,29 @@ class AppUser {
     );
   }
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'email': email,
+        'username': username,
+        'username_set': usernameSet,
+        'full_name': fullName,
+        'player_code': playerCode,
+        'bullet_rating': bulletRating,
+        'blitz_rating': blitzRating,
+        'rapid_rating': rapidRating,
+        'puzzle_rating': puzzleRating,
+        'best_rapid_rating': bestRapidRating,
+        'games_played': gamesPlayed,
+        'wins': wins,
+        'losses': losses,
+        'draws': draws,
+      };
+
+  factory AppUser.fromJson(Map<String, dynamic> json) => AppUser.fromProfile(
+        json,
+        email: (json['email'] as String?) ?? '',
+      );
+
   /// The name to show: the full name, or the username if there is none.
   String get displayName => fullName.trim().isNotEmpty ? fullName.trim() : username;
 
@@ -77,8 +107,32 @@ class AppUser {
 class CurrentUser {
   CurrentUser._();
 
+  static const _cacheKey = 'cached_profile_v1';
+
   static final ValueNotifier<AppUser?> user = ValueNotifier(null);
 
   static AppUser? get value => user.value;
   static bool get isSignedIn => user.value != null;
+
+  static void saveCache(AppUser u) {
+    if (u.profileLoadFailed) return;
+    LocalStore.setString(_cacheKey, jsonEncode(u.toJson()));
+  }
+
+  static AppUser? loadCache(String expectedId) {
+    final raw = LocalStore.getString(_cacheKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final cached = AppUser.fromJson(decoded);
+      if (cached.id != expectedId) return null;
+      return cached;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static void clearCache() {
+    LocalStore.remove(_cacheKey);
+  }
 }

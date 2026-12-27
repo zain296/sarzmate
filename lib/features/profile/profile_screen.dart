@@ -58,9 +58,7 @@ class ProfileScreen extends StatelessWidget {
         final displayName = isGuest ? 'Guest' : user.displayName;
         final subtitleLine = isGuest
             ? 'Offline guest · Sign in to save ratings'
-            : (user.playerCode.isNotEmpty
-                ? '@${user.username} · ID ${user.playerCode}'
-                : '@${user.username}');
+            : '@${user.username}';
         final rapid = user?.rapidRating ?? 1200;
         final best = user?.bestRapidRating ?? 1200;
         final games = user?.gamesPlayed ?? 0;
@@ -235,7 +233,7 @@ class ProfileScreen extends StatelessWidget {
                     title: 'Personal information',
                     subtitle: isGuest
                         ? 'Sign in to manage your profile'
-                        : 'Name, username and player ID',
+                        : 'Name and username',
                     onTap: isGuest
                         ? null
                         : () => _open(context, const PersonalInfoScreen()),
@@ -320,6 +318,12 @@ class ProfileScreen extends StatelessWidget {
                     title: 'Help & support',
                     subtitle: 'FAQs and contact',
                     onTap: () => _open(context, const HelpScreen()),
+                  ),
+                  _Tile(
+                    icon: Icons.code_outlined,
+                    title: 'About developer',
+                    subtitle: 'Zain Tariq · COMSATS University Sahiwal',
+                    onTap: () => _open(context, const AboutDeveloperScreen()),
                   ),
                 ]),
                 const SizedBox(height: 20),
