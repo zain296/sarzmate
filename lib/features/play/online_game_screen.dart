@@ -51,6 +51,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
   bool _submitting = false;
   bool _dialogShown = false;
   bool _finishing = false;
+  bool _leaving = false;
   String? _statusMessage;
 
   bool get _isWhite => widget.mySide == 'w';
@@ -110,10 +111,11 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
 
   void _applyRemoteGame(OnlineGame remote) {
     final prevPly = _lastSyncedPly;
+    final movesAdded = remote.moves.length > game.sans.length;
     _serverGame = remote;
     _statusMessage = null;
 
-    if (remote.moves.length > game.sans.length) {
+    if (movesAdded) {
       game.restoreMoves(remote.moves);
       _lastSyncedPly = game.sans.length;
       if (game.sans.length > prevPly) {
@@ -147,7 +149,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
       _clock.start(remote.turn);
     }
 
-    if (mounted) setState(() {});
+    if (!movesAdded && mounted) setState(() {});
   }
 
   Future<void> _onLocalMove(String uci) async {
@@ -167,7 +169,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
       _serverGame = updated;
       _clock.whiteMs.value = updated.remainingMsFor('w');
       _clock.blackMs.value = updated.remainingMsFor('b');
-      if (updated.isActive) _clock.start(updated.turn);
+      if (!game.isOver && updated.isActive) _clock.start(updated.turn);
 
       if (game.isOver) {
         await _finishOnServer(_winnerCodeFromResult(game.result ?? ''), game.result ?? 'Game over.');
@@ -195,6 +197,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
   }
 
   Future<void> _onFlag(String flaggedSide) async {
+    if (_finishing || game.isOver) return;
     final reason = game.timeoutResult(flaggedSide);
     final winner = _winnerCodeFromResult(reason);
     await _finishOnServer(winner, reason);
@@ -234,23 +237,31 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
       _serverGame = finished;
       if (!game.isOver) game.endWith(finished.resultReason ?? reason);
       // Refresh local profile so updated server-side ratings appear immediately.
-      await authRepository.restoreSession();
-      _handleFinished(finished);
+      try {
+        await authRepository.restoreSession();
+      } catch (_) {}
+      _handleFinished(finished, fallbackWinner: winner, fallbackReason: reason);
     } catch (_) {
       if (!game.isOver) game.endWith(reason);
-      _handleFinished(_serverGame);
+      _handleFinished(_serverGame, fallbackWinner: winner, fallbackReason: reason);
     }
   }
 
-  void _handleFinished(OnlineGame finished) {
+  void _handleFinished(
+    OnlineGame finished, {
+    String? fallbackWinner,
+    String? fallbackReason,
+  }) {
     if (_dialogShown || !mounted) return;
     _dialogShown = true;
     AppSound.end();
 
+    final resolvedWinner = finished.winner ?? fallbackWinner ?? 'draw';
+    final resolvedReason = finished.resultReason ?? fallbackReason ?? game.result ?? 'Game finished.';
     final myDelta = _isWhite ? finished.whiteRatingDelta : finished.blackRatingDelta;
-    final matchResult = finished.winner == 'draw'
+    final matchResult = resolvedWinner == 'draw'
         ? MatchResult.draw
-        : finished.winner == widget.mySide
+        : resolvedWinner == widget.mySide
             ? MatchResult.won
             : MatchResult.lost;
 
@@ -271,17 +282,19 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
               ? 'Rated draw vs ${widget.opponentName}'
               : 'Rated game vs ${widget.opponentName}',
       body: myDelta == 0
-          ? (finished.resultReason ?? 'Match finished')
-          : '${finished.resultReason ?? 'Match finished'} (${myDelta > 0 ? '+$myDelta' : myDelta} rating)',
+          ? resolvedReason
+          : '$resolvedReason (${myDelta > 0 ? '+$myDelta' : myDelta} rating)',
       kind: NotificationKind.game,
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _showResultDialog(finished, myDelta, matchResult);
+      if (mounted && !_leaving) {
+        _showResultDialog(resolvedReason, myDelta, matchResult);
+      }
     });
   }
 
-  void _showResultDialog(OnlineGame finished, int myDelta, MatchResult result) {
+  void _showResultDialog(String reasonText, int myDelta, MatchResult result) {
     final text = Theme.of(context).textTheme;
     final (IconData icon, Color accent, String title) = switch (result) {
       MatchResult.won => (Icons.emoji_events_outlined, AppColors.darkPrimary, 'Victory!'),
@@ -292,7 +305,9 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => Dialog(
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: Dialog(
         backgroundColor: AppColors.gameCard,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
@@ -326,7 +341,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  finished.resultReason ?? game.result ?? 'Game finished.',
+                  reasonText,
                   textAlign: TextAlign.center,
                   style: text.bodyMedium?.copyWith(color: Colors.white70),
                 ),
@@ -352,8 +367,12 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
                       minimumSize: const Size.fromHeight(46),
                     ),
                     onPressed: () {
+                      if (_leaving) return;
+                      _leaving = true;
                       Navigator.pop(ctx);
-                      Navigator.of(context).popUntil((route) => route.isFirst);
+                      if (mounted) {
+                        Navigator.of(context).popUntil((route) => route.isFirst);
+                      }
                     },
                     child: const Text('Done'),
                   ),
@@ -361,6 +380,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );
@@ -545,7 +565,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
           ),
           ValueListenableBuilder<int>(
             valueListenable: ms,
-            builder: (_, val, __) {
+            builder: (_, val, _) {
               final low = active && val <= 10000;
               final bg = low
                   ? AppColors.lossRed

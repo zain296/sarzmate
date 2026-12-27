@@ -143,7 +143,7 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen>
       canPop: true,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && _waitingGame?.isWaiting == true && !_openingGame) {
-          _repo.cancelWaitingGame(_waitingGame!.id);
+          unawaited(_repo.cancelWaitingGame(_waitingGame!.id).catchError((_) {}));
         }
       },
       child: Scaffold(

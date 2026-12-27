@@ -43,9 +43,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     super.initState();
     if (AppConfig.isConfigured) {
       _authSub = authRepository.signedInEvents.listen((_) {
-        if (!mounted || _step != _SignupStep.verifyEmail) return;
+        if (!mounted || _loading || _step != _SignupStep.verifyEmail) return;
         setState(() {
-          _loading = false;
           _otpError = null;
           _formError = null;
           _step = _SignupStep.setPassword;

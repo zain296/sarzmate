@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/responsive/content_width.dart';
 import 'package:sarzmate/app/shell/app_shell.dart';
 import 'package:sarzmate/app/widgets/auth_field.dart';
 import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/core/services.dart';
+import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/data/repositories/auth_repository.dart';
+import 'package:sarzmate/features/auth/choose_username_screen.dart';
 import 'package:sarzmate/features/auth/validators.dart';
+import 'package:sarzmate/main.dart' show isPasswordRecoveryActive;
 
 enum _ResetStep { email, code, newPassword }
 
@@ -30,10 +34,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _loading = false;
   bool _hidePassword = true;
   bool _hideConfirm = true;
+  bool _recoveryStarted = false;
+  bool _completed = false;
   String? _error;
 
   @override
   void dispose() {
+    if (_recoveryStarted) {
+      isPasswordRecoveryActive = false;
+      // If user backed out after verifying OTP without saving a new password,
+      // don't leave them silently authenticated.
+      if (!_completed) {
+        unawaited(authRepository.signOut());
+      }
+    }
     _email.dispose();
     _code.dispose();
     _password.dispose();
@@ -90,6 +104,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _loading = true;
       _error = null;
     });
+    // Prevent background signedIn listeners from navigating away before the
+    // user finishes writing their new password.
+    _recoveryStarted = true;
+    isPasswordRecoveryActive = true;
     try {
       await authRepository.verifyPasswordResetOtp(
         email: _email.text,
@@ -102,6 +120,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         _error = null;
       });
     } on AuthFailure catch (e) {
+      _recoveryStarted = false;
+      isPasswordRecoveryActive = false;
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -126,13 +146,23 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
     try {
       await authRepository.updatePassword(_password.text);
-      await authRepository.restoreSession();
+      _completed = true;
+      isPasswordRecoveryActive = false;
+      AppUser? user;
+      try {
+        user = await authRepository.restoreSession();
+      } catch (_) {
+        user = null;
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Password updated! You are signed in.')),
       );
+      final Widget next = (user != null && !user.usernameSet && !user.profileLoadFailed)
+          ? const ChooseUsernameScreen()
+          : const AppShell();
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const AppShell()),
+        MaterialPageRoute(builder: (_) => next),
         (route) => false,
       );
     } on AuthFailure catch (e) {

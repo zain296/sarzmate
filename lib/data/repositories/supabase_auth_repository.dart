@@ -329,6 +329,7 @@ class SupabaseAuthRepository implements AuthRepository {
       );
 
       CurrentUser.user.value = user;
+      CurrentUser.saveCache(user);
       return user;
     } on PostgrestException catch (e) {
       if (e.code == '23505') {
@@ -381,6 +382,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
       final user = AppUser.fromProfile(row, email: authUser.email ?? '');
       CurrentUser.user.value = user;
+      CurrentUser.saveCache(user);
       return user;
     } on AuthException catch (e) {
       throw AuthFailure(_authMessage(e));
@@ -408,6 +410,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
       final user = AppUser.fromProfile(row, email: authUser.email ?? '');
       CurrentUser.user.value = user;
+      CurrentUser.saveCache(user);
       return user;
     } on PostgrestException catch (e) {
       throw AuthFailure(e.message);

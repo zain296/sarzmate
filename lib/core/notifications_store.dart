@@ -116,6 +116,6 @@ class NotificationsStore {
 
   static void clear() {
     items.value = [];
-    _save();
+    LocalStore.remove(_storageKey);
   }
 }

@@ -31,6 +31,7 @@ class _LoginFormState extends State<LoginForm> {
   bool _hidePassword = true;
   bool _loading = false;
   bool _googleLoading = false;
+  bool _navigating = false;
   String? _emailError;
   String? _passwordError;
   String? _otpError;
@@ -41,10 +42,24 @@ class _LoginFormState extends State<LoginForm> {
     super.initState();
     if (AppConfig.isConfigured) {
       _authSub = authRepository.signedInEvents.listen((_) async {
-        if (!mounted || isPasswordRecoveryActive) return;
+        // Ignore signedIn events when a pushed screen (e.g. CreateAccount or
+        // ForgotPassword) is on top, or when we are already navigating.
+        if (!mounted ||
+            _loading ||
+            _navigating ||
+            isPasswordRecoveryActive ||
+            ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
         try {
           final user = await authRepository.restoreSession();
-          if (!mounted || user == null || isPasswordRecoveryActive) return;
+          if (!mounted ||
+              user == null ||
+              _navigating ||
+              isPasswordRecoveryActive ||
+              ModalRoute.of(context)?.isCurrent != true) {
+            return;
+          }
           _openApp(user);
         } catch (_) {
           // Ignore transient errors while session settles.
@@ -64,6 +79,8 @@ class _LoginFormState extends State<LoginForm> {
 
   /// Open the app. A user who has not chosen a username yet goes there first.
   void _openApp(AppUser? user) {
+    if (_navigating || !mounted) return;
+    _navigating = true;
     final Widget next = (user != null && !user.usernameSet && !user.profileLoadFailed)
         ? const ChooseUsernameScreen()
         : const AppShell();

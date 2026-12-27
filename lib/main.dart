@@ -11,7 +11,6 @@ import 'package:sarzmate/core/services.dart';
 import 'package:sarzmate/data/models/friend.dart';
 import 'package:sarzmate/data/models/match_record.dart';
 import 'package:sarzmate/data/models/puzzle_history.dart';
-import 'package:sarzmate/data/repositories/online_game_repository.dart';
 import 'package:sarzmate/features/auth/reset_password_screen.dart';
 import 'package:sarzmate/features/game/piece_image.dart';
 import 'package:sarzmate/features/splash/splash_screen.dart';
@@ -59,8 +58,6 @@ class _SarzMateAppState extends State<SarzMateApp> {
   void initState() {
     super.initState();
     if (AppConfig.isConfigured) {
-      unawaited(FriendsStore.syncIncomingRequests());
-      unawaited(OnlineGameRepository().syncMyTurnNotifications());
       _recoverySub = authRepository.passwordRecoveryEvents.listen((_) {
         isPasswordRecoveryActive = true;
         appNavigatorKey.currentState?.pushAndRemoveUntil(

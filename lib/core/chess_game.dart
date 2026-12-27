@@ -1,4 +1,4 @@
-import 'package:chess/chess.dart' show Chess;
+import 'package:chess/chess.dart' show Chess, Color;
 import 'package:flutter/foundation.dart';
 import 'package:sarzmate/core/chess_bot.dart';
 
@@ -51,6 +51,7 @@ class ChessGame extends ChangeNotifier {
   bool _pickingPromotion = false;
   String? _cachedFen;
   List<List<String>>? _cachedBoard;
+  Map<String, List<String>>? _cachedCaptured;
 
   // ---------- Reading the position ----------
 
@@ -58,7 +59,7 @@ class ChessGame extends ChangeNotifier {
 
   String get fen => _chess.fen;
 
-  String get turn => fen.split(' ')[1];
+  String get turn => _chess.turn == Color.WHITE ? 'w' : 'b';
 
   bool get isOver => result != null;
 
@@ -77,6 +78,7 @@ class ChessGame extends ChangeNotifier {
     }
     _cachedFen = currentFen;
     _cachedBoard = parseBoard(currentFen);
+    _cachedCaptured = null;
     return _cachedBoard!;
   }
 
@@ -115,6 +117,9 @@ class ChessGame extends ChangeNotifier {
 
   /// Pieces taken so far. Key 'w' = pieces captured BY white, 'b' = BY black.
   Map<String, List<String>> get captured {
+    final grid = board; // refreshes _cachedFen & clears _cachedCaptured if changed
+    if (_cachedCaptured != null) return _cachedCaptured!;
+
     const start = {
       'P': 8,
       'N': 2,
@@ -130,7 +135,7 @@ class ChessGame extends ChangeNotifier {
 
     final counts = <String, int>{};
 
-    for (final row in board) {
+    for (final row in grid) {
       for (final piece in row) {
         if (piece.isNotEmpty) {
           counts[piece] = (counts[piece] ?? 0) + 1;
@@ -154,7 +159,8 @@ class ChessGame extends ChangeNotifier {
       }
     });
 
-    return {'w': byWhite, 'b': byBlack};
+    _cachedCaptured = {'w': byWhite, 'b': byBlack};
+    return _cachedCaptured!;
   }
 
   // ---------- What the user does ----------

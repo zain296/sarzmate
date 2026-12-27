@@ -76,6 +76,7 @@ class _GameScreenState extends State<GameScreen> {
   bool _paused = false;
   bool _aborted = false;
   bool _restarted = false; // true after a Rematch (it starts from move one)
+  bool _leaving = false; // prevents double-popping when leaving
   int _timerPly = -1; // the move count we last started the abort timer for
   int _soundPly = 0; // the move count we last played a move sound for
 
@@ -173,7 +174,13 @@ class _GameScreenState extends State<GameScreen> {
       _clock?.pause();
       _abortTimer?.cancel();
       _abort.value = null;
-      ActiveGameStore.clear();
+      if (ActiveGameStore.current.value != null) {
+        // Defer clearing so listeners on other tabs (e.g. Home ContinueCard)
+        // never rebuild synchronously during initState or notifyListeners.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ActiveGameStore.clear();
+        });
+      }
       if (!_sheetShown) {
         _sheetShown = true;
         AppSound.end();
@@ -181,7 +188,7 @@ class _GameScreenState extends State<GameScreen> {
         // Wait until this frame is finished before opening a sheet.
         WidgetsBinding.instance.addPostFrameCallback((_) {
           // Check again: a Rematch may have restarted the game meanwhile.
-          if (mounted && game.isOver) _showResultSheet();
+          if (mounted && game.isOver && !_leaving) _showResultSheet();
         });
       }
       return;
@@ -227,7 +234,8 @@ class _GameScreenState extends State<GameScreen> {
   // ---------- Buttons and menu ----------
 
   void _leave() {
-    if (!mounted) return;
+    if (_leaving || !mounted) return;
+    _leaving = true;
     // The first screen in the stack is the main app, so this goes home.
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
@@ -254,11 +262,13 @@ class _GameScreenState extends State<GameScreen> {
     final messenger = ScaffoldMessenger.of(context);
     _sheetShown = true; // we leave right away, so no result sheet
     if (game.sans.length < 2) {
+      _aborted = true;
       game.endWith('Aborted.');
       messenger.showSnackBar(const SnackBar(
           content: Text('Game aborted. The result is not counted.')));
     } else {
       _resign();
+      _recordCompletedMatch();
       messenger.showSnackBar(
           const SnackBar(content: Text('You left the game. It counts as a loss.')));
     }
@@ -492,7 +502,9 @@ class _GameScreenState extends State<GameScreen> {
     showDialog<void>(
       context: context,
       barrierDismissible: false, // you must choose Close or Rematch
-      builder: (dialogContext) => Dialog(
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: Dialog(
         backgroundColor: AppColors.gameCard,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
@@ -590,6 +602,7 @@ class _GameScreenState extends State<GameScreen> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

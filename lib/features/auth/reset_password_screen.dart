@@ -4,7 +4,9 @@ import 'package:sarzmate/app/shell/app_shell.dart';
 import 'package:sarzmate/app/widgets/auth_field.dart';
 import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/core/services.dart';
+import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/data/repositories/auth_repository.dart';
+import 'package:sarzmate/features/auth/choose_username_screen.dart';
 import 'package:sarzmate/features/auth/login_screen.dart';
 import 'package:sarzmate/features/auth/validators.dart';
 import 'package:sarzmate/main.dart' show isPasswordRecoveryActive;
@@ -51,15 +53,23 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       await authRepository.updatePassword(_password.text);
       isPasswordRecoveryActive = false;
       if (!mounted) return;
-      final user = await authRepository.restoreSession();
+      AppUser? user;
+      try {
+        user = await authRepository.restoreSession();
+      } catch (_) {
+        user = null;
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Password updated successfully.')),
       );
+      final Widget next = user == null
+          ? const LoginScreen()
+          : (user.usernameSet || user.profileLoadFailed
+              ? const AppShell()
+              : const ChooseUsernameScreen());
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => user != null ? const AppShell() : const LoginScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => next),
         (route) => false,
       );
     } on AuthFailure catch (e) {

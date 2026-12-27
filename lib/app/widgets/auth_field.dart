@@ -43,6 +43,7 @@ class AuthField extends StatelessWidget {
       onSubmitted: onSubmitted,
       onChanged: onChanged,
       autocorrect: false,
+      enableSuggestions: !obscure,
       style: text.bodyMedium,
       decoration: InputDecoration(
         hintText: hint,

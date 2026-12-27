@@ -65,110 +65,112 @@ class _AddFriendScreenState extends State<AddFriendScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final online = AppConnection.online.value;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Add friends')),
-      body: ContentWidth(
-        maxWidth: 560,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: AuthField(
-                controller: _search,
-                hint: 'Search by username',
-                suffix: const Icon(Icons.search, size: 18),
-                onChanged: _onQueryChanged,
+      body: ValueListenableBuilder<bool>(
+        valueListenable: AppConnection.online,
+        builder: (context, online, _) => ContentWidth(
+          maxWidth: 560,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: AuthField(
+                  controller: _search,
+                  hint: 'Search by username',
+                  suffix: const Icon(Icons.search, size: 18),
+                  onChanged: _onQueryChanged,
+                ),
               ),
-            ),
-            Expanded(
-              child: !online
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          'Connect to the internet to search SarzMate players.',
-                          textAlign: TextAlign.center,
-                          style: text.bodyMedium,
+              Expanded(
+                child: !online
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            'Connect to the internet to search SarzMate players.',
+                            textAlign: TextAlign.center,
+                            style: text.bodyMedium,
+                          ),
                         ),
-                      ),
-                    )
-                  : _loading
-                      ? const Center(child: CircularProgressIndicator())
-                      : _results.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Text(
-                                  _search.text.trim().isEmpty
-                                      ? 'No other players found yet.'
-                                      : 'No players match "${_search.text.trim()}".',
-                                  textAlign: TextAlign.center,
-                                  style: text.bodyMedium,
+                      )
+                    : _loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : _results.isEmpty
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text(
+                                    _search.text.trim().isEmpty
+                                        ? 'No other players found yet.'
+                                        : 'No players match "${_search.text.trim()}".',
+                                    textAlign: TextAlign.center,
+                                    style: text.bodyMedium,
+                                  ),
                                 ),
-                              ),
-                            )
-                          : ValueListenableBuilder<List<Friend>>(
-                              valueListenable: FriendsStore.friends,
-                              builder: (context, _, _) => ListView.builder(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                                itemCount: _results.length,
-                                itemBuilder: (context, i) {
-                                  final f = _results[i];
-                                  final added = FriendsStore.has(f.name);
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: AppCard(
-                                      onTap: () => Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              FriendProfileScreen(friend: f),
+                              )
+                            : ValueListenableBuilder<List<Friend>>(
+                                valueListenable: FriendsStore.friends,
+                                builder: (context, _, _) => ListView.builder(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                                  itemCount: _results.length,
+                                  itemBuilder: (context, i) {
+                                    final f = _results[i];
+                                    final added = FriendsStore.has(f.name);
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: AppCard(
+                                        onTap: () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                FriendProfileScreen(friend: f),
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.all(12),
+                                        child: Row(
+                                          children: [
+                                            InitialsBadge(f.name, size: 38),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text('@${f.name}',
+                                                      style: text.titleMedium),
+                                                  Text(
+                                                    'Rating ${fmtRating(f.rating)}',
+                                                    style: text.bodySmall,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            added
+                                                ? Row(children: [
+                                                    Icon(Icons.check,
+                                                        size: 16,
+                                                        color: scheme.primary),
+                                                    const SizedBox(width: 4),
+                                                    Text('Added',
+                                                        style: text.labelMedium),
+                                                  ])
+                                                : OutlinedButton(
+                                                    onPressed: () =>
+                                                        FriendsStore.add(f),
+                                                    child: const Text('Add'),
+                                                  ),
+                                          ],
                                         ),
                                       ),
-                                      padding: const EdgeInsets.all(12),
-                                      child: Row(
-                                        children: [
-                                          InitialsBadge(f.name, size: 38),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text('@${f.name}',
-                                                    style: text.titleMedium),
-                                                Text(
-                                                  'Rating ${fmtRating(f.rating)}',
-                                                  style: text.bodySmall,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          added
-                                              ? Row(children: [
-                                                  Icon(Icons.check,
-                                                      size: 16,
-                                                      color: scheme.primary),
-                                                  const SizedBox(width: 4),
-                                                  Text('Added',
-                                                      style: text.labelMedium),
-                                                ])
-                                              : OutlinedButton(
-                                                  onPressed: () =>
-                                                      FriendsStore.add(f),
-                                                  child: const Text('Add'),
-                                                ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
+                                    );
+                                  },
+                                ),
                               ),
-                            ),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );

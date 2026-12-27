@@ -207,6 +207,7 @@ class ActiveGameStore {
   }
 
   static void clear() {
+    if (current.value == null) return;
     current.value = null;
     LocalStore.remove(_storageKey);
   }
