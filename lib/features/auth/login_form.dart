@@ -136,7 +136,7 @@ class _LoginFormState extends State<LoginForm> {
 
     final code = _otp.text.trim();
     if (code.length < 6) {
-      setState(() => _otpError = 'Enter the 6-digit code from your email');
+      setState(() => _otpError = 'Enter the code from your email');
       return;
     }
 
@@ -289,7 +289,7 @@ class _LoginFormState extends State<LoginForm> {
           const SizedBox(height: 12),
           AuthField(
             controller: _otp,
-            hint: '6-digit verification code',
+            hint: 'Verification code',
             errorText: _otpError,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,

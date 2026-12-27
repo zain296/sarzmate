@@ -104,7 +104,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
     final code = _otp.text.trim();
     if (code.length < 6) {
-      setState(() => _otpError = 'Enter the 6-digit code from your email');
+      setState(() => _otpError = 'Enter the code from your email');
       return;
     }
 
@@ -191,7 +191,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
         ),
       _SignupStep.verifyEmail => (
           'Verify your email',
-          'Enter the 6-digit code sent to ${_email.text.trim()}.',
+          'Enter the code sent to ${_email.text.trim()}.',
         ),
       _SignupStep.setPassword => (
           'Set up your password',
@@ -293,7 +293,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 ] else if (_step == _SignupStep.verifyEmail) ...[
                   AuthField(
                     controller: _otp,
-                    hint: '6-digit verification code',
+                    hint: 'Verification code',
                     errorText: _otpError,
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.done,
