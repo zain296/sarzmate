@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/theme/app_colors.dart';
 
@@ -201,38 +202,115 @@ class StatBlock extends StatelessWidget {
   }
 }
 
-/// A badge with the player's initials. [round] makes it a circle.
+/// Preset colors for built-in chess-piece DP avatars (`piece:wK`, `piece:bQ`, ...).
+const Map<String, Color> avatarPresetColors = {
+  'piece:wK': Color(0xFF1B5E4A),
+  'piece:wQ': Color(0xFF2B4C7E),
+  'piece:wR': Color(0xFF5A436F),
+  'piece:wB': Color(0xFF8C5328),
+  'piece:wN': Color(0xFF2A6F68),
+  'piece:wP': Color(0xFF4D6B3C),
+  'piece:bK': Color(0xFF2D3A35),
+  'piece:bQ': Color(0xFF3A3052),
+  'piece:bR': Color(0xFF4A3B32),
+  'piece:bB': Color(0xFF2C4257),
+  'piece:bN': Color(0xFF3E4E50),
+  'piece:bP': Color(0xFF524438),
+};
+
+/// A player's display picture (DP). Supports:
+/// - Built-in instant SVG chess piece avatars (`piece:wK`, `piece:bQ`, ...)
+/// - Network image URLs (`http://` / `https://`)
+/// - Fallback to the player's initials when no avatar is set or offline.
+/// [round] makes it a circle.
 class InitialsBadge extends StatelessWidget {
   const InitialsBadge(
-      this.name, {
-        super.key,
-        this.size = 36,
-        this.round = false,
-        this.background,
-        this.foreground,
-      });
+    this.name, {
+    super.key,
+    this.size = 36,
+    this.round = false,
+    this.background,
+    this.foreground,
+    this.avatarUrl,
+  });
 
   final String name;
   final double size;
   final bool round;
   final Color? background;
   final Color? foreground;
+  final String? avatarUrl;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final url = (avatarUrl ?? '').trim();
+    final radius = round ? null : BorderRadius.circular(size * 0.3);
+    final shape = round ? BoxShape.circle : BoxShape.rectangle;
+
+    final Widget fallback = Text(
+      badgeFor(name),
+      style: text.labelMedium?.copyWith(color: foreground ?? scheme.primary),
+    );
+
+    if (url.startsWith('piece:')) {
+      final code = url.substring(6); // e.g. wK, bQ
+      if (avatarPresetColors.containsKey(url)) {
+        return Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: avatarPresetColors[url],
+            shape: shape,
+            borderRadius: radius,
+          ),
+          padding: EdgeInsets.all(size * 0.14),
+          child: SvgPicture.asset(
+            'assets/pieces/merida/$code.svg',
+            fit: BoxFit.contain,
+          ),
+        );
+      }
+    }
+
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      final img = Image.network(
+        url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => Center(child: fallback),
+      );
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: background ?? iconTint(context),
+          shape: shape,
+          borderRadius: radius,
+        ),
+        child: round
+            ? ClipOval(child: img)
+            : ClipRRect(
+                borderRadius: BorderRadius.circular(size * 0.3),
+                child: img,
+              ),
+      );
+    }
+
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: background ?? iconTint(context),
-        shape: round ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: round ? null : BorderRadius.circular(size * 0.3),
+        shape: shape,
+        borderRadius: radius,
       ),
-      child: Text(badgeFor(name),
-          style: text.labelMedium?.copyWith(color: foreground ?? scheme.primary)),
+      child: fallback,
     );
   }
 }

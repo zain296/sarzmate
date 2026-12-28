@@ -12,6 +12,7 @@ class Friend {
     this.rating, {
     this.id = '',
     this.playerCode = '',
+    this.avatarUrl = '',
     this.online = true,
   });
 
@@ -19,6 +20,7 @@ class Friend {
   final String name;
   final int rating;
   final String playerCode;
+  final String avatarUrl;
   final bool online;
 
   Map<String, dynamic> toJson() => {
@@ -26,6 +28,7 @@ class Friend {
         'name': name,
         'rating': rating,
         'playerCode': playerCode,
+        'avatarUrl': avatarUrl,
         'online': online,
       };
 
@@ -34,6 +37,7 @@ class Friend {
         (json['rating'] as num?)?.toInt() ?? 1200,
         id: json['id'] as String? ?? '',
         playerCode: json['playerCode'] as String? ?? '',
+        avatarUrl: json['avatarUrl'] as String? ?? '',
         online: json['online'] as bool? ?? true,
       );
 }
@@ -130,6 +134,7 @@ class FriendsStore {
               (row['rapid_rating'] as num?)?.toInt() ?? 1200,
               id: (row['id'] as String?) ?? '',
               playerCode: (row['player_code'] as String?) ?? '',
+              avatarUrl: (row['avatar_url'] as String?) ?? '',
             );
           }(),
       ];

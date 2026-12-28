@@ -21,9 +21,15 @@ class BoardView extends StatelessWidget {
           // asked the game again, and every question builds a FEN string.
           final board = game.board;
           final checkedKing =
-          game.inCheck ? (game.turn == 'w' ? 'K' : 'k') : null;
+              game.inCheck ? (game.turn == 'w' ? 'K' : 'k') : null;
           final whiteMovable = game.canMovePiece('P');
           final blackMovable = game.canMovePiece('p');
+          final selected = game.selected;
+          final targetSet = game.targets.isEmpty
+              ? const <String>{}
+              : game.targets.toSet();
+          final lastFrom = game.lastFrom;
+          final lastTo = game.lastTo;
 
           return AspectRatio(
             aspectRatio: 1,
@@ -52,6 +58,10 @@ class BoardView extends StatelessWidget {
                                   checkedKing,
                                   whiteMovable,
                                   blackMovable,
+                                  selected,
+                                  targetSet,
+                                  lastFrom,
+                                  lastTo,
                                 ),
                               ),
                           ],
@@ -69,26 +79,34 @@ class BoardView extends StatelessWidget {
 
   /// Row r, column c on screen -> which board square is it?
   Widget _squareAt(
-      List<List<String>> board,
-      int r,
-      int c,
-      double cell,
-      String? checkedKing,
-      bool whiteMovable,
-      bool blackMovable,
-      ) {
+    List<List<String>> board,
+    int r,
+    int c,
+    double cell,
+    String? checkedKing,
+    bool whiteMovable,
+    bool blackMovable,
+    String? selected,
+    Set<String> targetSet,
+    String? lastFrom,
+    String? lastTo,
+  ) {
     final file = game.flipped ? 7 - c : c; // 0 = a ... 7 = h
     final rank = game.flipped ? r + 1 : 8 - r; // 1 ... 8
     final piece = board[8 - rank][file];
     final isWhitePiece = piece == piece.toUpperCase();
+    final name = '${'abcdefgh'[file]}$rank';
     return _Square(
       game: game,
-      name: '${'abcdefgh'[file]}$rank',
+      name: name,
       piece: piece,
       dark: (file + rank) % 2 == 1, // a1 is a dark square
       cell: cell,
       isCheck: piece.isNotEmpty && piece == checkedKing,
       movable: piece.isNotEmpty && (isWhitePiece ? whiteMovable : blackMovable),
+      isSelected: selected == name,
+      isTarget: targetSet.contains(name),
+      isLast: lastFrom == name || lastTo == name,
     );
   }
 }
@@ -102,6 +120,9 @@ class _Square extends StatelessWidget {
     required this.cell,
     required this.isCheck,
     required this.movable,
+    required this.isSelected,
+    required this.isTarget,
+    required this.isLast,
   });
 
   final ChessGame game;
@@ -111,13 +132,12 @@ class _Square extends StatelessWidget {
   final double cell;
   final bool isCheck; // the king of the side to move, while in check
   final bool movable; // the person can pick this piece up right now
+  final bool isSelected;
+  final bool isTarget;
+  final bool isLast;
 
   @override
   Widget build(BuildContext context) {
-    final isSelected = game.selected == name;
-    final isTarget = game.targets.contains(name);
-    final isLast = game.lastFrom == name || game.lastTo == name;
-
     // Start from the board color and blend soft highlights over it.
     var bg = dark ? AppColors.boardDark : AppColors.boardLight;
     if (isLast) bg = Color.alphaBlend(const Color(0x66F2C94C), bg);

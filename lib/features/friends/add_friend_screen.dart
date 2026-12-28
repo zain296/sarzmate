@@ -131,7 +131,11 @@ class _AddFriendScreenState extends State<AddFriendScreen> {
                                         padding: const EdgeInsets.all(12),
                                         child: Row(
                                           children: [
-                                            InitialsBadge(f.name, size: 38),
+                                            InitialsBadge(
+                                              f.name,
+                                              avatarUrl: f.avatarUrl,
+                                              size: 38,
+                                            ),
                                             const SizedBox(width: 12),
                                             Expanded(
                                               child: Column(

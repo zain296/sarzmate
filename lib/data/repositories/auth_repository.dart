@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:sarzmate/data/models/app_user.dart';
 
 class AuthFailure implements Exception {
@@ -66,6 +67,15 @@ abstract class AuthRepository {
   });
 
   Future<AppUser> updateFullName(String fullName);
+
+  Future<AppUser> updateAvatar(String avatarUrl);
+
+  /// Uploads raw image bytes to Supabase Storage (`avatars` bucket) and saves
+  /// the resulting public URL on the player's profile.
+  Future<AppUser> uploadAvatarBytes(
+    Uint8List bytes, {
+    String extension = 'jpg',
+  });
 
   Future<void> signOut();
 }

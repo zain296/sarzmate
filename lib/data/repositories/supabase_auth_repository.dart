@@ -166,8 +166,32 @@ class SupabaseAuthRepository implements AuthRepository {
     required String password,
   }) async {
     try {
+      var identifier = email.trim();
+      if (!identifier.contains('@')) {
+        if (identifier.startsWith('@')) {
+          identifier = identifier.substring(1).trim();
+        }
+        String? resolved;
+        try {
+          final res = await _db.rpc(
+            'get_email_by_username',
+            params: {'p_username': identifier},
+          );
+          resolved = res as String?;
+        } on PostgrestException catch (e) {
+          AppLog.d('get_email_by_username failed: ${e.message}');
+          throw const AuthFailure(
+            'Username login requires migration 005_login_by_username.sql. Please sign in with your email for now.',
+          );
+        }
+        if (resolved == null || resolved.isEmpty) {
+          throw const AuthFailure('No account found with that username.');
+        }
+        identifier = resolved;
+      }
+
       final response = await _db.auth.signInWithPassword(
-        email: email.trim(),
+        email: identifier,
         password: password,
       );
 
@@ -414,6 +438,82 @@ class SupabaseAuthRepository implements AuthRepository {
       return user;
     } on PostgrestException catch (e) {
       throw AuthFailure(e.message);
+    } catch (e) {
+      throw AuthFailure(_fallbackMessage(e));
+    }
+  }
+
+  @override
+  Future<AppUser> updateAvatar(String avatarUrl) async {
+    final current = CurrentUser.value;
+    final trimmed = avatarUrl.trim();
+    if (current == null) {
+      throw const AuthFailure('You are signed out. Please sign in again.');
+    }
+
+    // Update locally right away so the DP feels instant.
+    final updated = current.copyWith(avatarUrl: trimmed);
+    CurrentUser.user.value = updated;
+    CurrentUser.saveCache(updated);
+
+    final authUser = _db.auth.currentUser;
+    if (authUser == null) return updated;
+
+    try {
+      await _db
+          .from('profiles')
+          .update({'avatar_url': trimmed})
+          .eq('id', authUser.id);
+    } catch (e) {
+      // Quietly keep local avatar if migration 004 hasn't been applied yet.
+      AppLog.d('Could not sync avatar to server: $e');
+    }
+    return updated;
+  }
+
+  @override
+  Future<AppUser> uploadAvatarBytes(
+    Uint8List bytes, {
+    String extension = 'jpg',
+  }) async {
+    final authUser = _db.auth.currentUser;
+    if (authUser == null) {
+      throw const AuthFailure('Sign in to upload a profile picture.');
+    }
+
+    final ext = extension.toLowerCase().replaceAll('.', '');
+    final safeExt = switch (ext) {
+      'png' => 'png',
+      'webp' => 'webp',
+      _ => 'jpg',
+    };
+    final contentType = switch (safeExt) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    };
+
+    final path = '${authUser.id}/avatar.$safeExt';
+    try {
+      await _db.storage.from('avatars').uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(
+              upsert: true,
+              contentType: contentType,
+              cacheControl: '3600',
+            ),
+          );
+
+      final publicUrl = _db.storage.from('avatars').getPublicUrl(path);
+      final busted =
+          '$publicUrl?v=${DateTime.now().millisecondsSinceEpoch}';
+      return await updateAvatar(busted);
+    } on StorageException catch (e) {
+      AppLog.d('Avatar upload failed: ${e.message}');
+      throw AuthFailure(
+        'Could not upload photo. Make sure you ran migration 004_player_avatars.sql in Supabase.',
+      );
     } catch (e) {
       throw AuthFailure(_fallbackMessage(e));
     }

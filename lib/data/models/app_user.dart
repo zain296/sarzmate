@@ -11,6 +11,7 @@ class AppUser {
     required this.usernameSet,
     this.fullName = '',
     this.playerCode = '',
+    this.avatarUrl = '',
     this.bulletRating = 1200,
     this.blitzRating = 1200,
     this.rapidRating = 1200,
@@ -31,6 +32,7 @@ class AppUser {
   final bool usernameSet;
   final String fullName;
   final String playerCode; // "SM-482917"
+  final String avatarUrl; // "piece:wK", "https://...", or "" for initials
 
   final int bulletRating;
   final int blitzRating;
@@ -59,6 +61,7 @@ class AppUser {
       usernameSet: (row['username_set'] as bool?) ?? false,
       fullName: (row['full_name'] as String?) ?? '',
       playerCode: (row['player_code'] as String?) ?? '',
+      avatarUrl: (row['avatar_url'] as String?) ?? '',
       bulletRating: number('bullet_rating', 1200),
       blitzRating: number('blitz_rating', 1200),
       rapidRating: number('rapid_rating', 1200),
@@ -78,6 +81,7 @@ class AppUser {
         'username_set': usernameSet,
         'full_name': fullName,
         'player_code': playerCode,
+        'avatar_url': avatarUrl,
         'bullet_rating': bulletRating,
         'blitz_rating': blitzRating,
         'rapid_rating': rapidRating,
@@ -92,6 +96,26 @@ class AppUser {
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser.fromProfile(
         json,
         email: (json['email'] as String?) ?? '',
+      );
+
+  AppUser copyWith({String? fullName, String? avatarUrl}) => AppUser(
+        id: id,
+        email: email,
+        username: username,
+        usernameSet: usernameSet,
+        fullName: fullName ?? this.fullName,
+        playerCode: playerCode,
+        avatarUrl: avatarUrl ?? this.avatarUrl,
+        bulletRating: bulletRating,
+        blitzRating: blitzRating,
+        rapidRating: rapidRating,
+        puzzleRating: puzzleRating,
+        bestRapidRating: bestRapidRating,
+        gamesPlayed: gamesPlayed,
+        wins: wins,
+        losses: losses,
+        draws: draws,
+        profileLoadFailed: profileLoadFailed,
       );
 
   /// The name to show: the full name, or the username if there is none.

@@ -140,6 +140,9 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                   children: [
                     InitialsBadge(
                       displayName,
+                      avatarUrl: p?.avatarUrl.isNotEmpty == true
+                          ? p!.avatarUrl
+                          : f.avatarUrl,
                       size: 80,
                       background: AppColors.gameCard,
                       foreground: Colors.white,

@@ -80,45 +80,19 @@ class AppTopBar extends StatelessWidget {
             },
           ),
           const SizedBox(width: 4),
-          // The initials come from the signed-in user (or "Guest").
+          // Shows the player's DP (photo / chess avatar) or initials fallback.
           ValueListenableBuilder<AppUser?>(
             valueListenable: CurrentUser.user,
-            builder: (context, user, _) => _Avatar(
-              initials: badgeFor(user?.displayName ?? 'Guest'),
-              color: scheme.primary,
-              textColor: scheme.onPrimary,
+            builder: (context, user, _) => InitialsBadge(
+              user?.displayName ?? 'Guest',
+              avatarUrl: user?.avatarUrl,
+              size: 32,
+              round: true,
+              background: scheme.primary,
+              foreground: scheme.onPrimary,
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  final String initials;
-  final Color color;
-  final Color textColor;
-
-  const _Avatar({
-    required this.initials,
-    required this.color,
-    required this.textColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      child: Text(
-        initials,
-        style: Theme.of(context)
-            .textTheme
-            .labelMedium
-            ?.copyWith(color: textColor),
       ),
     );
   }

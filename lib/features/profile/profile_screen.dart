@@ -9,6 +9,7 @@ import 'package:sarzmate/core/connectivity_service.dart';
 import 'package:sarzmate/core/services.dart';
 import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/features/auth/login_screen.dart';
+import 'package:sarzmate/features/profile/avatar_picker_sheet.dart';
 import 'package:sarzmate/features/profile/profile_pages.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -103,34 +104,47 @@ class ProfileScreen extends StatelessWidget {
                 Center(
                   child: Column(
                     children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          InitialsBadge(
-                            displayName,
-                            size: 84,
-                            background: scheme.brightness == Brightness.light
-                                ? AppColors.lightSelected
-                                : AppColors.darkPrimary,
-                            foreground: scheme.onPrimary,
-                          ),
-                          Positioned(
-                            right: -2,
-                            bottom: -2,
-                            child: Container(
-                              width: 18,
-                              height: 18,
-                              decoration: BoxDecoration(
-                                color: isGuest
-                                    ? scheme.outline
-                                    : AppColors.success,
-                                shape: BoxShape.circle,
-                                border:
-                                    Border.all(color: scheme.surface, width: 3),
+                      GestureDetector(
+                        onTap: isGuest
+                            ? null
+                            : () => showAvatarPickerSheet(context),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            InitialsBadge(
+                              displayName,
+                              avatarUrl: user?.avatarUrl,
+                              size: 84,
+                              background: scheme.brightness == Brightness.light
+                                  ? AppColors.lightSelected
+                                  : AppColors.darkPrimary,
+                              foreground: scheme.onPrimary,
+                            ),
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: Container(
+                                width: isGuest ? 18 : 26,
+                                height: isGuest ? 18 : 26,
+                                decoration: BoxDecoration(
+                                  color: isGuest
+                                      ? scheme.outline
+                                      : scheme.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                      color: scheme.surface, width: 2.5),
+                                ),
+                                child: isGuest
+                                    ? null
+                                    : Icon(
+                                        Icons.camera_alt_outlined,
+                                        size: 13,
+                                        color: scheme.onPrimary,
+                                      ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 12),
                       Text(displayName, style: text.headlineMedium),

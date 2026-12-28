@@ -92,7 +92,7 @@ class _LoginFormState extends State<LoginForm> {
   Future<void> _signInWithPassword() async {
     if (_loading || _googleLoading) return;
 
-    final emailError = validateEmail(_email.text);
+    final emailError = validateEmailOrUsername(_email.text);
     final passwordError = validatePassword(_password.text);
     setState(() {
       _emailError = emailError;
@@ -246,7 +246,12 @@ class _LoginFormState extends State<LoginForm> {
             Expanded(child: Divider(color: scheme.outline)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text('or sign in with email', style: text.bodySmall),
+              child: Text(
+                _useOtpLogin
+                    ? 'or sign in with email'
+                    : 'or sign in with email / username',
+                style: text.bodySmall,
+              ),
             ),
             Expanded(child: Divider(color: scheme.outline)),
           ],
@@ -254,9 +259,10 @@ class _LoginFormState extends State<LoginForm> {
         const SizedBox(height: 18),
         AuthField(
           controller: _email,
-          hint: 'Email address',
+          hint: _useOtpLogin ? 'Email address' : 'Email or username',
           errorText: _emailError,
-          keyboardType: TextInputType.emailAddress,
+          keyboardType:
+              _useOtpLogin ? TextInputType.emailAddress : TextInputType.text,
           textInputAction:
               (!_useOtpLogin || _otpSent) ? TextInputAction.next : TextInputAction.done,
           onSubmitted: (_) {

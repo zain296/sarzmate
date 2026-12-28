@@ -96,7 +96,11 @@ class FriendsSection extends StatelessWidget {
                           Stack(
                             clipBehavior: Clip.none,
                             children: [
-                              InitialsBadge(list[i].name, size: 38),
+                              InitialsBadge(
+                                list[i].name,
+                                avatarUrl: list[i].avatarUrl,
+                                size: 38,
+                              ),
                               Positioned(
                                 right: -2,
                                 bottom: -2,

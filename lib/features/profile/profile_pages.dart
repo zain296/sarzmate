@@ -6,6 +6,7 @@ import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/core/services.dart';
 import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/data/repositories/auth_repository.dart';
+import 'package:sarzmate/features/auth/forgot_password_screen.dart';
 import 'package:sarzmate/features/auth/login_screen.dart';
 
 /// Shared frame: app bar + scrolling, centered content.
@@ -204,26 +205,13 @@ class PrivacyScreen extends StatefulWidget {
 }
 
 class _PrivacyScreenState extends State<PrivacyScreen> {
-  bool _sendingReset = false;
-
-  Future<void> _sendPasswordReset() async {
+  void _openInAppPasswordReset() {
     final email = CurrentUser.value?.email ?? '';
-    if (email.isEmpty || _sendingReset) return;
-
-    setState(() => _sendingReset = true);
-    try {
-      await authRepository.sendPasswordReset(email);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Password reset link sent to $email')),
-      );
-    } on AuthFailure catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
-    } finally {
-      if (mounted) setState(() => _sendingReset = false);
-    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ForgotPasswordScreen(initialEmail: email),
+      ),
+    );
   }
 
   Future<void> _confirmSignOutAndDelete(BuildContext context) async {
@@ -232,7 +220,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
       builder: (_) => AlertDialog(
         title: const Text('Sign out & clear session?'),
         content: const Text(
-          'To permanently delete your account data, contact support@sarzmate.app. '
+          'To permanently delete your account data, contact sarzmate@gmail.com. '
           'Continuing here will sign you out of this device.',
         ),
         actions: [
@@ -266,7 +254,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
       title: 'Privacy & security',
       children: [
         AppCard(
-          onTap: _sendingReset ? null : _sendPasswordReset,
+          onTap: _openInAppPasswordReset,
           child: Row(
             children: [
               const IconBox(Icons.lock_outline, size: 36),
@@ -277,9 +265,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                   children: [
                     Text('Reset password', style: text.titleMedium),
                     Text(
-                      _sendingReset
-                          ? 'Sending reset link...'
-                          : 'Send a password reset email',
+                      'Reset securely inside the app with an email code',
                       style: text.bodySmall,
                     ),
                   ],
@@ -420,7 +406,7 @@ class HelpScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Contact us', style: text.titleMedium),
-                    Text('support@sarzmate.app', style: text.bodySmall),
+                    Text('sarzmate@gmail.com', style: text.bodySmall),
                   ],
                 ),
               ),

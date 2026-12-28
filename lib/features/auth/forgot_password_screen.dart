@@ -18,14 +18,15 @@ enum _ResetStep { email, code, newPassword }
 /// 2. Verify OTP code sent to email right inside the app.
 /// 3. Set and confirm the new password immediately.
 class ForgotPasswordScreen extends StatefulWidget {
-  const ForgotPasswordScreen({super.key});
+  const ForgotPasswordScreen({super.key, this.initialEmail});
+  final String? initialEmail;
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.initialEmail ?? '');
   final _code = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();

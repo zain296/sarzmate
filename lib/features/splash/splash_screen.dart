@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/shell/app_shell.dart';
 import 'package:sarzmate/app/theme/app_colors.dart';
@@ -30,13 +31,13 @@ class _SplashScreenState extends State<SplashScreen> {
     _start();
   }
 
-  /// Show splash for at least 2.6 s while preloading SVG pieces, restoring
-  /// the session, requesting notification permission, and warming up sync data
-  /// so the main app opens smoothly with minimal lag.
+  /// Fast startup: show splash briefly (~700 ms) while restoring the session
+  /// and preloading SVG chess pieces. Non-critical syncs run in the background
+  /// so the main app opens right away.
   Future<void> _start() async {
-    final minimumTime = Future.delayed(const Duration(milliseconds: 2600));
+    final minimumTime = Future.delayed(const Duration(milliseconds: 700));
 
-    // Preload all SVG chess pieces so the first board opens instantaneously.
+    // Preload all SVG chess pieces in parallel so the first board opens fast.
     final preloadPieces = precachePieceSvgs().catchError((_) {});
 
     AppUser? user;
@@ -46,23 +47,19 @@ class _SplashScreenState extends State<SplashScreen> {
       user = null;
     }
 
-    if (mounted) setState(() => _status = 'Loading your games…');
+    if (mounted) setState(() => _status = 'Opening board…');
 
-    // Warm up notifications & friend requests with a short timeout so offline
-    // startup never stalls.
-    await Future.wait([
-      preloadPieces,
-      if (user != null)
-        FriendsStore.syncIncomingRequests()
-            .timeout(const Duration(seconds: 2), onTimeout: () {}),
-      if (user != null)
-        OnlineGameRepository()
-            .syncMyTurnNotifications()
-            .timeout(const Duration(seconds: 2), onTimeout: () {}),
-      minimumTime,
-    ]);
+    // Run non-blocking background syncs after session restore so startup
+    // never stalls waiting on network round-trips.
+    if (user != null) {
+      unawaited(FriendsStore.syncIncomingRequests().catchError((_) {}));
+      unawaited(
+        OnlineGameRepository().syncMyTurnNotifications().catchError((_) {}),
+      );
+    }
+    unawaited(NotificationPermission.requestOnce());
 
-    await NotificationPermission.requestOnce();
+    await Future.wait([preloadPieces, minimumTime]);
     if (!mounted) return;
 
     // Never overwrite the password-recovery screen if opened via email link.
