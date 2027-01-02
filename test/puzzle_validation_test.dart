@@ -3,10 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sarzmate/data/models/puzzle.dart';
 
 void main() {
-  test('Library has at least 100 unique puzzles', () {
-    expect(samplePuzzles.length, greaterThanOrEqualTo(100));
+  test('Library has at least 80 unique puzzles with no duplicate FENs', () {
+    expect(samplePuzzles.length, greaterThanOrEqualTo(80));
     final ids = samplePuzzles.map((p) => p.id).toSet();
     expect(ids.length, equals(samplePuzzles.length), reason: 'Duplicate puzzle IDs found');
+    final fens = samplePuzzles.map((p) => p.fen).toSet();
+    expect(fens.length, equals(samplePuzzles.length), reason: 'Duplicate puzzle FENs found');
   });
 
   test('All puzzles have legal solutions and mate puzzles end in checkmate', () {

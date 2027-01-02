@@ -14,7 +14,7 @@ class AppSound {
     return _players.putIfAbsent(asset, () {
       final p = AudioPlayer();
       p.setReleaseMode(ReleaseMode.stop);
-      p.setVolume(0.55);
+      p.setVolume(1.0);
       if (!kIsWeb) {
         p.setPlayerMode(PlayerMode.lowLatency);
       }

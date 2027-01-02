@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:sarzmate/app/responsive/size_class.dart';
 import 'package:sarzmate/app/shell/app_top_bar.dart';
+import 'package:sarzmate/core/realtime_inbox_service.dart';
 import 'package:sarzmate/features/clock/clock_mode.dart';
 import 'package:sarzmate/features/clock/clock_tab.dart';
 import 'package:sarzmate/features/history/history_screen.dart';
@@ -35,6 +36,18 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    RealtimeInboxService.start();
+  }
+
+  @override
+  void dispose() {
+    RealtimeInboxService.stop();
+    super.dispose();
+  }
 
   // Lets Flutter move the content between phone and wide layouts
   // (rotate, resize) without throwing away what is inside it.

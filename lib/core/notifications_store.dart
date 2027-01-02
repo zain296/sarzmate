@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:sarzmate/core/app_settings.dart';
 import 'package:sarzmate/core/local_store.dart';
+import 'package:sarzmate/core/notification_permission.dart';
 
 enum NotificationKind { game, friend, puzzle, system }
 
@@ -86,6 +88,7 @@ class NotificationsStore {
     required String body,
     NotificationKind kind = NotificationKind.system,
     bool force = false,
+    bool systemNotify = true,
   }) {
     if (!force && !AppSettings.notifications.value) return;
 
@@ -99,6 +102,16 @@ class NotificationsStore {
 
     items.value = [notification, ...items.value].take(50).toList();
     _save();
+
+    if (systemNotify) {
+      unawaited(
+        NotificationPermission.showSystemNotification(
+          title: title,
+          body: body,
+          id: notification.id.hashCode & 0x7fffffff,
+        ),
+      );
+    }
   }
 
   static void markAllRead() {

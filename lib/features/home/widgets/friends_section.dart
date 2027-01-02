@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sarzmate/app/theme/app_colors.dart';
 import 'package:sarzmate/app/widgets/common.dart';
 import 'package:sarzmate/core/connectivity_service.dart';
-import 'package:sarzmate/core/notifications_store.dart';
 import 'package:sarzmate/data/models/friend.dart';
 import 'package:sarzmate/features/friends/add_friend_screen.dart';
 import 'package:sarzmate/features/friends/friend_profile_screen.dart';
@@ -22,13 +21,28 @@ class FriendsSection extends StatelessWidget {
           const SnackBar(content: Text('Challenging friends needs internet.')));
       return;
     }
-    NotificationsStore.push(
-      title: 'Challenge sent',
-      body: 'Invited @${f.name} to a match.',
-      kind: NotificationKind.friend,
-    );
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => OnlineSetupScreen(friend: f)),
+    );
+  }
+
+  Future<void> _respond(
+    BuildContext context,
+    FriendRequest req, {
+    required bool accept,
+  }) async {
+    final ok = await FriendsStore.respondToRequest(req, accept: accept);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? (accept
+                  ? 'Accepted friend request from @${req.senderName}'
+                  : 'Declined friend request from @${req.senderName}')
+              : 'Could not update friend request. Try again.',
+        ),
+      ),
     );
   }
 
@@ -49,6 +63,88 @@ class FriendsSection extends StatelessWidget {
               label: const Text('Add friend'),
             ),
           ],
+        ),
+        ValueListenableBuilder<List<FriendRequest>>(
+          valueListenable: FriendsStore.incomingRequests,
+          builder: (context, requests, _) {
+            if (requests.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                padding: EdgeInsets.zero,
+                borderColor: scheme.primary,
+                borderWidth: 1.3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                      child: Text(
+                        'FRIEND REQUESTS (${requests.length})',
+                        style: text.labelSmall?.copyWith(color: scheme.primary),
+                      ),
+                    ),
+                    for (var i = 0; i < requests.length; i++) ...[
+                      if (i > 0) Divider(height: 1, color: scheme.outline),
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            InitialsBadge(
+                              requests[i].senderName,
+                              avatarUrl: requests[i].senderAvatarUrl,
+                              size: 38,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('@${requests[i].senderName}',
+                                      style: text.titleMedium),
+                                  Text(
+                                    'Rating ${fmtRating(requests[i].senderRating)}',
+                                    style: text.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            OutlinedButton(
+                              onPressed: () => _respond(
+                                context,
+                                requests[i],
+                                accept: false,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 34),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10),
+                              ),
+                              child: const Text('Decline'),
+                            ),
+                            const SizedBox(width: 6),
+                            FilledButton(
+                              onPressed: () => _respond(
+                                context,
+                                requests[i],
+                                accept: true,
+                              ),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 34),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12),
+                              ),
+                              child: const Text('Accept'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
         ),
         AppCard(
           onTap: () => _openAdd(context),
@@ -90,67 +186,67 @@ class FriendsSection extends StatelessWidget {
                         ),
                       ),
                       child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              InitialsBadge(
-                                list[i].name,
-                                avatarUrl: list[i].avatarUrl,
-                                size: 38,
-                              ),
-                              Positioned(
-                                right: -2,
-                                bottom: -2,
-                                child: Container(
-                                  width: 12,
-                                  height: 12,
-                                  decoration: BoxDecoration(
-                                    color: list[i].online
-                                        ? AppColors.success
-                                        : Colors.grey,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                        color: scheme.surface, width: 2),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Stack(
+                              clipBehavior: Clip.none,
                               children: [
-                                Text('@${list[i].name}',
-                                    style: text.titleMedium),
-                                Text(
-                                  'Rating ${fmtRating(list[i].rating)}',
-                                  style: text.bodySmall,
+                                InitialsBadge(
+                                  list[i].name,
+                                  avatarUrl: list[i].avatarUrl,
+                                  size: 38,
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    width: 12,
+                                    height: 12,
+                                    decoration: BoxDecoration(
+                                      color: list[i].online
+                                          ? AppColors.success
+                                          : Colors.grey,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                          color: scheme.surface, width: 2),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
-                          ),
-                          FilledButton.tonal(
-                            onPressed: () => _challenge(context, list[i]),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 36),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 12),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('@${list[i].name}',
+                                      style: text.titleMedium),
+                                  Text(
+                                    'Rating ${fmtRating(list[i].rating)}',
+                                    style: text.bodySmall,
+                                  ),
+                                ],
+                              ),
                             ),
-                            child: Text('Challenge', style: text.labelMedium),
-                          ),
-                          IconButton(
-                            tooltip: 'Remove friend',
-                            icon: Icon(Icons.close,
-                                size: 18, color: text.bodySmall?.color),
-                            onPressed: () => FriendsStore.remove(list[i].name),
-                          ),
-                        ],
+                            FilledButton.tonal(
+                              onPressed: () => _challenge(context, list[i]),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 36),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              child: Text('Challenge', style: text.labelMedium),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove friend',
+                              icon: Icon(Icons.close,
+                                  size: 18, color: text.bodySmall?.color),
+                              onPressed: () => FriendsStore.remove(list[i].name),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                     ),
                   ],
                 ],

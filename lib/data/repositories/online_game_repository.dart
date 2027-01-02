@@ -1,14 +1,39 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sarzmate/core/app_config.dart';
 import 'package:sarzmate/core/notifications_store.dart';
 import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/data/models/online_game.dart';
 
-/// Repository for SarzMate's real server-backed online multiplayer.
-///
-/// Uses simple Postgres rows + RPCs + periodic polling fallback so
-/// disconnects and timing stay consistent even on flaky mobile connections.
+/// Active daily game paired with opponent display summary for the Home card.
+class ActiveDailyGameItem {
+  const ActiveDailyGameItem({
+    required this.game,
+    required this.mySide,
+    required this.opponentName,
+    required this.opponentRating,
+  });
+
+  final OnlineGame game;
+  final String mySide;
+  final String opponentName;
+  final int opponentRating;
+
+  bool get isMyTurn => game.turn == mySide;
+}
+
+/// Global store of active 1-day (daily) online games shown on Home above Friends.
+class DailyGamesStore {
+  DailyGamesStore._();
+
+  static final ValueNotifier<List<ActiveDailyGameItem>> games =
+      ValueNotifier(const []);
+
+  static void clear() => games.value = const [];
+}
+
+/// Repository for SarzMate's real server-backed online multiplayer & challenges.
 class OnlineGameRepository {
   SupabaseClient get _db => Supabase.instance.client;
 
@@ -73,17 +98,94 @@ class OnlineGameRepository {
     return OnlineGame.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
-  /// Fetches a player's display name and rating pool by ID.
+  // -------------------- Direct Player Challenges --------------------
+
+  Future<GameChallenge> sendChallenge({
+    required String receiverId,
+    required int minutes,
+    int incrementSeconds = 0,
+  }) async {
+    final res = await _db.rpc(
+      'send_game_challenge',
+      params: {
+        'p_receiver_id': receiverId,
+        'p_minutes': minutes,
+        'p_increment': incrementSeconds,
+      },
+    );
+    return GameChallenge.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  Future<GameChallenge> respondChallenge({
+    required String challengeId,
+    required bool accept,
+  }) async {
+    final res = await _db.rpc(
+      'respond_game_challenge',
+      params: {
+        'p_challenge_id': challengeId,
+        'p_accept': accept,
+      },
+    );
+    return GameChallenge.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  Future<void> cancelChallenge(String challengeId) async {
+    await _db.rpc('cancel_game_challenge', params: {'p_challenge_id': challengeId});
+  }
+
+  Future<GameChallenge> fetchChallenge(String challengeId) async {
+    final row = await _db
+        .from('game_challenges')
+        .select()
+        .eq('id', challengeId)
+        .single();
+    return GameChallenge.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<List<GameChallenge>> fetchIncomingPendingChallenges() async {
+    final myId = CurrentUser.value?.id;
+    if (!AppConfig.isConfigured || myId == null || myId.isEmpty) return const [];
+    try {
+      final rows = await _db
+          .from('game_challenges')
+          .select()
+          .eq('receiver_id', myId)
+          .eq('status', 'pending')
+          .order('created_at', ascending: false)
+          .limit(10);
+      final out = <GameChallenge>[];
+      for (final raw in rows) {
+        final row = Map<String, dynamic>.from(raw);
+        final senderId = row['sender_id'] as String? ?? '';
+        final mins = (row['minutes'] as num?)?.toInt() ?? 10;
+        final sender = await fetchPlayerSummary(senderId, minutes: mins);
+        out.add(GameChallenge.fromJson(
+          row,
+          senderName: sender.name,
+          senderRating: sender.rating,
+        ));
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Fetches a player's display name and rating pool by ID, with a safe timeout
+  /// so starting a paired match can never stall indefinitely.
   Future<({String name, int rating})> fetchPlayerSummary(
     String userId, {
     required int minutes,
   }) async {
+    if (userId.isEmpty) return (name: 'Opponent', rating: 1200);
     try {
       final row = await _db
           .from('profiles')
           .select('username, full_name, bullet_rating, blitz_rating, rapid_rating')
           .eq('id', userId)
-          .single();
+          .single()
+          .timeout(const Duration(seconds: 4));
       final fullName = (row['full_name'] as String?)?.trim() ?? '';
       final username = (row['username'] as String?) ?? 'Opponent';
       final name = fullName.isNotEmpty ? fullName : username;
@@ -95,6 +197,40 @@ class OnlineGameRepository {
       return (name: name, rating: rating);
     } catch (_) {
       return (name: 'Opponent', rating: 1200);
+    }
+  }
+
+  /// Loads all active 1-day (daily) games for the signed-in user and updates
+  /// [DailyGamesStore.games] so Home displays them above Friends.
+  Future<void> syncMyDailyGames() async {
+    final myId = CurrentUser.value?.id;
+    if (!AppConfig.isConfigured || myId == null || myId.isEmpty) return;
+    try {
+      final rows = await _db
+          .from('online_games')
+          .select()
+          .eq('status', 'active')
+          .gte('minutes', 1440)
+          .or('white_id.eq.$myId,black_id.eq.$myId')
+          .order('updated_at', ascending: false)
+          .limit(20);
+
+      final items = <ActiveDailyGameItem>[];
+      for (final raw in rows) {
+        final g = OnlineGame.fromJson(Map<String, dynamic>.from(raw));
+        final mySide = g.whiteId == myId ? 'w' : 'b';
+        final oppId = mySide == 'w' ? (g.blackId ?? '') : g.whiteId;
+        final opp = await fetchPlayerSummary(oppId, minutes: g.minutes);
+        items.add(ActiveDailyGameItem(
+          game: g,
+          mySide: mySide,
+          opponentName: opp.name,
+          opponentRating: opp.rating,
+        ));
+      }
+      DailyGamesStore.games.value = items;
+    } catch (_) {
+      // Quietly ignore if offline or migration hasn't run yet.
     }
   }
 

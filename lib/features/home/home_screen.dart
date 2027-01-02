@@ -6,6 +6,7 @@ import 'package:sarzmate/data/models/app_user.dart';
 import 'package:sarzmate/data/models/puzzle_history.dart';
 import 'package:sarzmate/features/home/date_label.dart';
 import 'package:sarzmate/features/home/widgets/continue_card.dart';
+import 'package:sarzmate/features/home/widgets/daily_games_section.dart';
 import 'package:sarzmate/features/home/widgets/friends_section.dart';
 import 'package:sarzmate/features/home/widgets/quick_play_card.dart';
 
@@ -107,6 +108,8 @@ class HomeScreen extends StatelessWidget {
             const QuickPlayCard(),
             const SizedBox(height: 16),
             const ContinueCard(),
+            const SizedBox(height: 20),
+            const DailyGamesSection(),
             const SizedBox(height: 20),
             const FriendsSection(),
           ],

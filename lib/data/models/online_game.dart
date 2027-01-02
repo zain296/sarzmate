@@ -77,3 +77,60 @@ class OnlineGame {
         blackRatingDelta: (row['black_rating_delta'] as num?)?.toInt() ?? 0,
       );
 }
+
+/// One row of the `public.game_challenges` table.
+class GameChallenge {
+  const GameChallenge({
+    required this.id,
+    required this.senderId,
+    required this.receiverId,
+    required this.minutes,
+    this.incrementSeconds = 0,
+    required this.status,
+    this.isDaily = false,
+    this.gameId,
+    this.senderName = 'Player',
+    this.senderRating = 1200,
+    this.receiverName = 'Player',
+    this.receiverRating = 1200,
+  });
+
+  final String id;
+  final String senderId;
+  final String receiverId;
+  final int minutes;
+  final int incrementSeconds;
+  final String status; // 'pending' | 'accepted' | 'declined' | 'cancelled'
+  final bool isDaily;
+  final String? gameId;
+  final String senderName;
+  final int senderRating;
+  final String receiverName;
+  final int receiverRating;
+
+  bool get isPending => status == 'pending';
+  bool get isAccepted => status == 'accepted';
+  bool get isDeclined => status == 'declined';
+
+  factory GameChallenge.fromJson(
+    Map<String, dynamic> row, {
+    String senderName = 'Player',
+    int senderRating = 1200,
+    String receiverName = 'Player',
+    int receiverRating = 1200,
+  }) =>
+      GameChallenge(
+        id: row['id'] as String,
+        senderId: row['sender_id'] as String,
+        receiverId: row['receiver_id'] as String,
+        minutes: (row['minutes'] as num?)?.toInt() ?? 10,
+        incrementSeconds: (row['increment_seconds'] as num?)?.toInt() ?? 0,
+        status: (row['status'] as String?) ?? 'pending',
+        isDaily: (row['is_daily'] as bool?) ?? false,
+        gameId: row['game_id'] as String?,
+        senderName: senderName,
+        senderRating: senderRating,
+        receiverName: receiverName,
+        receiverRating: receiverRating,
+      );
+}

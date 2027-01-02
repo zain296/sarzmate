@@ -19,7 +19,30 @@ class _AddFriendScreenState extends State<AddFriendScreen> {
   final _search = TextEditingController();
   Timer? _debounce;
   List<Friend> _results = const [];
+  final Set<String> _sentIds = {};
   bool _loading = false;
+
+  Future<void> _sendRequest(Friend f) async {
+    try {
+      final status = await FriendsStore.sendFriendRequest(f);
+      if (!mounted) return;
+      setState(() => _sentIds.add(f.id.isNotEmpty ? f.id : f.name));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            status == 'accepted'
+                ? 'You and @${f.name} are now friends!'
+                : 'Friend request sent to @${f.name}.',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not send friend request.')),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -160,11 +183,14 @@ class _AddFriendScreenState extends State<AddFriendScreen> {
                                                     Text('Added',
                                                         style: text.labelMedium),
                                                   ])
-                                                : OutlinedButton(
-                                                    onPressed: () =>
-                                                        FriendsStore.add(f),
-                                                    child: const Text('Add'),
-                                                  ),
+                                                : _sentIds.contains(f.id.isNotEmpty ? f.id : f.name)
+                                                    ? Text('Requested',
+                                                        style: text.labelMedium)
+                                                    : OutlinedButton(
+                                                        onPressed: () =>
+                                                            _sendRequest(f),
+                                                        child: const Text('Add'),
+                                                      ),
                                           ],
                                         ),
                                       ),
